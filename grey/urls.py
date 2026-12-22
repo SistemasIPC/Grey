@@ -39,18 +39,22 @@ from django.views.static import serve
 
 urlpatterns = [
     path('nexus-control-pcc/', admin.site.urls),
-    # LOGIN IGLESIA
-    path('login/', LoginIglesiaView.as_view(), name='login_iglesia'),
+
 
     # LOGIN PRESBITERIO
+    path('login/', LoginPresbiterioView.as_view(), name='login_presbiterio'),
     path('presbiterio/login/', LoginPresbiterioView.as_view(), name='login_presbiterio'),
+
+    # LOGIN IGLESIA
+    path('iglesia/login/', LoginIglesiaView.as_view(), name='login_iglesia'),
 
     # LOGIN ESCUELA
     path('escuela/login/', LoginEscuelaView.as_view(), name='login_escuela'),
 
     # MÓDULOS
-    path('', include('base.urls')),
-    path('presbiterio/', include('presbiterio.urls')),
+    path('iglesia/', include('base.urls')),
+    path('', include('presbiterio.urls')),
+    #path('presbiterio/', include('presbiterio.urls')),
     path('escuela/', include('escuela.urls')),
 
     path('password-change/',  auth_views.PasswordChangeView.as_view(
