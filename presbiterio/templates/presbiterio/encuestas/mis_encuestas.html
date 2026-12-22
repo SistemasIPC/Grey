@@ -1,0 +1,20 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/encuestas/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab"><div><h1>Mis encuestas</h1><div class="sub">Encuestas para usted como miembro, asistente, inscrito o integrante de un órgano.</div></div></div>
+  <h3>Por responder</h3>
+  <div class="as-lista">{% for x in pendientes %}{% with e=x.encuesta %}
+    <div class="as-item"><div class="ev-portada">📝</div>
+      <div><b class="as-titulo">{{ e.titulo }}</b><div class="as-meta"><span class="as-chip">{{ e.codigo }}</span>{% if e.cierra %}<span>⏰ hasta el {{ e.cierra|date:"d/m/Y H:i" }}</span>{% endif %}{% if e.anonima %}<span>Anónima</span>{% endif %}</div></div>
+      <div class="as-acciones"><a class="as-btn primario" href="{% url 'encuesta_responder' e.token %}">Responder</a></div></div>
+  {% endwith %}{% empty %}<div class="as-card as-vacio">No tiene encuestas pendientes.</div>{% endfor %}</div>
+  <h3 style="margin-top:18px">Respondidas</h3>
+  <div class="as-lista">{% for x in respondidas %}{% with e=x.encuesta %}
+    <div class="as-item cerrada"><div class="ev-portada">✅</div>
+      <div><b class="as-titulo">{{ e.titulo }}</b><div class="as-meta"><span class="as-chip">{{ e.codigo }}</span><span>{{ x.estado }}</span></div></div>
+      <div class="as-acciones">{% if x.ver_resultados %}<a class="as-btn claro" href="{% url 'encuesta_responder' e.token %}?ver=resultados">📊 Resultados</a>{% endif %}</div></div>
+  {% endwith %}{% empty %}<div class="as-card as-vacio">Todavía no ha respondido encuestas.</div>{% endfor %}</div>
+</div>
+{% endblock content %}

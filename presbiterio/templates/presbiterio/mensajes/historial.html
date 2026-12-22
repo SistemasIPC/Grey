@@ -1,0 +1,39 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/mensajes/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab"><div><h1>Historial de mensajes</h1><div class="sub">{% if todo %}Todos los mensajes de la organización.{% else %}Los mensajes que usted envió.{% endif %}</div></div>
+    <div style="display:flex; gap:8px"><a class="as-btn claro" href="{% url 'mensajes_whatsapp_pendientes' %}">💬 WhatsApp por enviar</a>
+    {% if puede_enviar %}<a class="as-btn primario" href="{% url 'mensaje_nuevo' %}">+ Nuevo mensaje</a>{% endif %}</div></div>
+  <form method="get" class="as-filtros">
+    <label class="texto">Buscar<input type="search" name="q" value="{{ f.q }}" placeholder="Asunto, texto o destinatario"></label>
+    <label>Canal<select name="canal"><option value="">Todos</option>{% for c, t in canales %}<option value="{{ c }}" {% if f.canal == c %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Procedencia<select name="procedencia"><option value="">Todas</option>{% for c, t in procedencias %}<option value="{{ c }}" {% if f.procedencia == c %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Estado<select name="estado"><option value="">Todos</option>{% for c, t in estados %}<option value="{{ c }}" {% if f.estado == c %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Origen<select name="origen"><option value="">Todos</option><option value="auto" {% if f.origen == 'auto' %}selected{% endif %}>Avisos automáticos</option><option value="manual" {% if f.origen == 'manual' %}selected{% endif %}>Enviados por usuarios</option></select></label>
+    <label>Desde<input type="date" name="desde" value="{{ f.desde }}"></label>
+    <label>Hasta<input type="date" name="hasta" value="{{ f.hasta }}"></label>
+    <button class="as-btn primario" type="submit">Filtrar</button>
+  </form>
+  <div class="as-lista">
+  {% for m in pagina %}
+    <div class="as-item">
+      <div class="ev-portada">{% if m.canal == 'C' %}✉️{% elif m.canal == 'W' %}💬{% else %}📨{% endif %}</div>
+      <div><a class="as-titulo" href="{% url 'mensaje_detalle' m.id %}">{{ m.asunto|default:m.cuerpo|truncatechars:80 }}</a>
+        <div class="as-meta">
+          <span class="as-chip {% if m.estado == 'P' %}aviso{% elif m.estado == 'C' %}{% else %}abierta{% endif %}">{% if m.estado == 'P' %}Programado {{ m.programado_para|date:"d/m H:i" }}{% else %}{{ m.get_estado_display }}{% endif %}</span>
+          {% if m.automatico %}<span class="as-chip">Automático</span>{% endif %}<span>{{ m.get_canal_display }}</span><span>{{ m.get_procedencia_display }}</span>
+          <span>👥 {{ m.destinatarios_descripcion|default:m.n_dest }}</span>
+          {% if m.canal != 'W' %}<span>✉️ {{ m.n_correo }} enviado{{ m.n_correo|pluralize }}{% if m.n_fallo %} · <b style="color:var(--peligro)">{{ m.n_fallo }} fallido{{ m.n_fallo|pluralize }}</b>{% endif %}</span>{% endif %}
+          {% if m.canal != 'C' %}<span>💬 {{ m.n_wa }} enviado{{ m.n_wa|pluralize }}{% if m.n_wa_pend %} · {{ m.n_wa_pend }} pendiente{{ m.n_wa_pend|pluralize }}{% endif %}</span>{% endif %}
+          <span>📅 {{ m.creado|date:"d/m/Y H:i" }}{% if m.automatico %} · Sistema{% elif todo and m.creado_por %} · {{ m.creado_por.get_full_name|default:m.creado_por.username }}{% endif %}</span></div></div>
+      <div class="as-acciones">
+        {% if m.canal != 'C' and m.n_wa_pend and m.estado == 'E' %}<a class="as-ico" href="{% url 'mensaje_whatsapp' m.id %}" title="Enviar los WhatsApp pendientes">💬</a>{% endif %}
+        {% if puede_enviar %}<a class="as-ico" href="{% url 'mensaje_nuevo' %}?reutilizar={{ m.id }}" title="Reutilizar">📋</a>{% endif %}</div>
+    </div>
+  {% empty %}<div class="as-card as-vacio">No hay mensajes{% if f.q or f.canal or f.procedencia or f.estado %} con esos filtros{% endif %}.</div>{% endfor %}
+  </div>
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

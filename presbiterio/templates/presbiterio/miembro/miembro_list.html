@@ -1,0 +1,53 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+{% include 'presbiterio/miembro/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab">
+    <div><h1>Miembros</h1>
+      <div class="sub">{{ total }} miembro{{ total|pluralize }}{% if q or estado_sel or tipo_sel %} encontrado{{ total|pluralize }}{% endif %}</div></div>
+    <a class="as-btn primario" href="{% url 'miembro_create' %}">+ Nuevo miembro</a>
+  </div>
+
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+
+  <form method="GET" class="as-filtros">
+    <label class="texto">Buscar<input type="search" name="q" value="{{ q }}" placeholder="Nombre, apellido, identificación o celular"></label>
+    <label>Estado<select name="estado"><option value="">Todos los estados</option>
+      {% for e in estados %}<option value="{{ e.id }}" {% if estado_sel == e.id|stringformat:"s" %}selected{% endif %}>{{ e.descripcion }}</option>{% endfor %}</select></label>
+    <label>Tipo<select name="tipo"><option value="">Todos los tipos</option>
+      {% for t in tipos %}<option value="{{ t.id }}" {% if tipo_sel == t.id|stringformat:"s" %}selected{% endif %}>{{ t.descripcion }}</option>{% endfor %}</select></label>
+    <button class="as-btn primario" type="submit">Buscar</button>
+    {% if q or estado_sel or tipo_sel %}<a class="as-btn claro" href="{% url 'miembro_list' %}">Limpiar</a>{% endif %}
+  </form>
+
+  <div class="as-card" style="padding:6px 8px">
+    <table class="mb-tabla">
+      <thead><tr><th>Miembro</th><th>Identificación</th><th>Celular</th><th>Tipo</th><th>Estado</th><th>Usuario</th><th></th></tr></thead>
+      <tbody>
+      {% for m in miembros %}
+        <tr>
+          <td><div class="mb-persona"><span class="mb-avatar">{{ m.nombre|slice:":1" }}{{ m.apellido|slice:":1" }}</span>
+            <div><a href="{% url 'miembro_detail' m.id %}">{{ m.apellido }}, {{ m.nombre }}</a>
+              {% if m.presenta_informe %}<div class="mb-sub">Presenta informe</div>{% endif %}</div></div></td>
+          <td>{{ m.identificacion }}</td>
+          <td>{{ m.celular }}</td>
+          <td><span class="as-chip">{{ m.id_tipo }}</span></td>
+          <td><span class="as-chip {% if m.id_estado.descripcion|lower == 'activo' %}abierta{% else %}cerrada{% endif %}">{{ m.id_estado }}</span></td>
+          <td class="mb-sub">{{ m.id_usuario.username|default:"—" }}</td>
+          <td><div class="as-acciones" style="justify-content:flex-end">
+            <a class="as-ico" href="{% url 'miembro_detail' m.id %}" title="Ver ficha">👁</a>
+            <a class="as-ico" href="{% url 'miembro_update' m.id %}" title="Editar">✎</a>
+            <a class="as-ico borrar" href="{% url 'miembro_delete' m.id %}" title="Eliminar">🗑</a></div></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="as-vacio">No hay miembros{% if q or estado_sel or tipo_sel %} que coincidan con la búsqueda{% endif %}.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include 'presbiterio/_paginador.html' with pagina=page_obj %}
+</div>
+{% endblock content %}

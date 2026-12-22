@@ -1,0 +1,7 @@
+<label>N.º de asamblea<input type="number" name="numero" min="1" value="{{ f.numero }}"></label>
+<label>Tipo de asamblea<select name="tipo"><option value="">Todos</option>
+  {% for t in tipos %}<option value="{{ t.id }}" {% if f.tipo == t.id|stringformat:"s" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<label>Modalidad<select name="modalidad"><option value="">Todas</option>
+  {% for m in modalidades %}<option value="{{ m.id }}" {% if f.modalidad == m.id|stringformat:"s" %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<label>Asamblea desde<input type="date" name="desde" value="{{ f.desde }}"></label>
+<label>Hasta<input type="date" name="hasta" value="{{ f.hasta }}"></label>

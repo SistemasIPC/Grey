@@ -1,0 +1,5 @@
+<div class="pos-pasos">
+  {% if paso == 1 %}<span class="actual">1. Configurar postulaciones</span>{% else %}<a href="{% url 'postulacion_configurar' asamblea.id %}">1. Configurar postulaciones</a>{% endif %}
+  {% if paso == 2 %}<span class="actual">2. Hacer postulaciones</span>{% else %}<a href="{% url 'postulacion_hacer' asamblea.id %}">2. Hacer postulaciones</a>{% endif %}
+  <a href="{% url 'tablero_asamblea' %}">3. Votación (tablero de la asamblea)</a>
+</div>

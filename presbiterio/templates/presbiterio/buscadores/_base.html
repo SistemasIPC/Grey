@@ -1,0 +1,7 @@
+{% include 'presbiterio/buscadores/_base_estilos.html' %}
+<div class="barra-superior"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+<h1>Buscar</h1>
+<p class="nota">Mociones, informes y actas de la organización.</p>
+{% if buscadores|length > 1 %}<nav class="bus-nav">
+  {% for clave, texto, ruta in buscadores %}<a href="{% url ruta %}" class="{% if buscador_activo == clave %}actual{% endif %}">{{ texto }}</a>{% endfor %}
+</nav>{% endif %}

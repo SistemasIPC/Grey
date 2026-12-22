@@ -1,0 +1,13 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab"><div><h1>Mis eventos</h1><div class="sub">Eventos en los que se inscribió y los días a los que asistió.</div></div></div>
+  <div class="ev-cifras"><div class="ok"><b>{{ total_asistidos }}</b><span>evento{{ total_asistidos|pluralize }} a los que asistió</span></div>
+    <div><b>{{ pagina.paginator.count }}</b><span>{% if ver == 'asistidos' %}mostrados{% else %}inscripciones{% endif %}</span></div></div>
+  <nav class="ev-nav"><a href="?" class="{% if ver != 'asistidos' %}actual{% endif %}">Todos</a><a href="?ver=asistidos" class="{% if ver == 'asistidos' %}actual{% endif %}">Solo a los que asistí</a></nav>
+  {% include 'presbiterio/eventos/_filas_eventos_persona.html' with filas=pagina vacio="Todavía no tiene eventos registrados." %}
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

@@ -1,0 +1,51 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<style>
+  .cc-clave { position:relative; }
+  .cc-clave input { padding-right:78px !important; }
+  .cc-ver { position:absolute; right:6px; top:28px; border:0; background:transparent; color:#1d4ed8; font:inherit; font-size:12px;
+            font-weight:600; cursor:pointer; padding:6px 8px; border-radius:6px; }
+  .cc-ver:hover { background:#eef3ff; }
+  .cc-medidor { height:6px; border-radius:99px; background:#e5e7eb; margin-top:6px; overflow:hidden; }
+  .cc-medidor span { display:block; height:100%; width:0; transition:.2s; border-radius:99px; }
+  .cc-nivel { font-size:12px; color:#66707c; margin-top:3px; }
+</style>
+<div class="as" style="max-width:560px">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab"><div><h1>Cambiar contraseña</h1>
+    <div class="sub">{{ user.get_full_name|default:user.username }} · usuario {{ user.username }}</div></div></div>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  <form method="POST" class="as-card as-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    <div class="as-campos" style="grid-template-columns:1fr">
+      {% for campo in form %}
+        <div class="cc-clave">{% include 'presbiterio/miembro/_campo.html' with campo=campo clase="ancho" %}
+          <button class="cc-ver" type="button" data-campo="{{ campo.id_for_label }}">Mostrar</button></div>
+        {% if campo.name == "new_password1" %}
+          <div><div class="cc-medidor"><span id="cc-barra"></span></div><div class="cc-nivel" id="cc-texto">&nbsp;</div></div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div class="as-pie"><a class="as-btn claro" href="{% url 'menu_principal_presbiterio' %}">Cancelar</a>
+      <button class="as-btn primario" type="submit">Cambiar contraseña</button></div>
+  </form>
+  <p style="font-size:13px; color:#66707c; margin-top:10px">Al cambiarla se cierran las sesiones que tenga abiertas en otros equipos; esta sesión continúa.</p>
+</div>
+<script>
+  document.querySelectorAll(".cc-ver").forEach(b => b.addEventListener("click", () => {
+    const i = document.getElementById(b.dataset.campo), ver = i.type === "password";
+    i.type = ver ? "text" : "password"; b.textContent = ver ? "Ocultar" : "Mostrar";
+  }));
+  // Indicador orientativo de fortaleza (la validación real la hace el servidor)
+  const nueva = document.getElementById("id_new_password1"), barra = document.getElementById("cc-barra"), texto = document.getElementById("cc-texto");
+  nueva && nueva.addEventListener("input", () => {
+    const v = nueva.value; let p = 0;
+    if (v.length >= 8) p++; if (v.length >= 12) p++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) p++; if (/\d/.test(v)) p++; if (/[^A-Za-z0-9]/.test(v)) p++;
+    const niveles = [["", "#e5e7eb", 0], ["Muy débil", "#dc2626", 20], ["Débil", "#f97316", 40], ["Aceptable", "#eab308", 60], ["Fuerte", "#16a34a", 80], ["Muy fuerte", "#15803d", 100]];
+    const [t, c, w] = v ? niveles[Math.max(1, p)] : niveles[0];
+    barra.style.width = w + "%"; barra.style.background = c; texto.textContent = t || " ";
+  });
+</script>
+{% endblock content %}

@@ -1,0 +1,28 @@
+<div class="ev-cifras">
+  <div><b>{{ r.total }}</b><span>respuesta{{ r.total|pluralize }}</span></div>
+  {% if e.audiencia == 'M' %}<div><b>{{ r.miembros }}</b><span>de miembros</span></div><div><b>{{ r.publico }}</b><span>del público</span></div>{% endif %}
+</div>
+{% for x in r.preguntas %}
+  <div class="as-card" style="margin-bottom:12px">
+    <h3 style="margin-bottom:2px">{{ forloop.counter }}. {{ x.pregunta.texto }}</h3>
+    <div class="as-meta">{{ x.pregunta.get_tipo_display }} · {{ x.respondieron }} respondieron</div>
+    {% if x.pregunta.tipo == 'E' and x.grafica %}
+      <div style="display:flex; gap:20px; align-items:flex-end; flex-wrap:wrap">
+        <div style="flex:1; min-width:260px"><div class="en-columnas">{% for b in x.grafica %}<div><small>{{ b.cantidad }}</small><span class="en-col" style="height:{{ b.porcentaje }}%"></span></div>{% endfor %}</div>
+          <div class="en-ejes">{% for b in x.grafica %}<span>{{ b.etiqueta }}</span>{% endfor %}</div></div>
+        <div style="text-align:center; min-width:120px"><div class="en-promedio">{{ x.promedio|default:"—" }}</div><div class="as-meta">promedio de {{ x.pregunta.escala_max }}</div></div>
+      </div>
+    {% elif x.grafica %}
+      <div class="en-barras">{% for b in x.grafica %}{% with mayor=x.grafica|dictsortreversed:"cantidad"|first %}
+        <div class="en-barra {% if b.cantidad and b.cantidad == mayor.cantidad %}top{% endif %}"><span>{{ b.etiqueta }}</span>
+          <div class="pista"><span style="width:{{ b.porcentaje }}%"></span></div>
+          <span class="valor"><b>{{ b.cantidad }}</b> · {{ b.porcentaje }}%</span></div>{% endwith %}{% endfor %}</div>
+      {% if x.nota %}<p class="as-meta" style="margin:6px 0 0">{{ x.nota }}</p>{% endif %}
+    {% elif x.pregunta.tipo == 'N' %}
+      {% if x.promedio is not None %}<div class="ev-cifras" style="margin-bottom:0"><div><b>{{ x.promedio }}</b><span>promedio</span></div><div><b>{{ x.minimo }}</b><span>mínimo</span></div><div><b>{{ x.maximo }}</b><span>máximo</span></div></div>
+      {% else %}<p class="as-meta">Sin respuestas.</p>{% endif %}
+    {% else %}
+      <ul class="en-textos">{% for texto, nombre in x.textos %}<li>{{ texto }}{% if nombre and not publico %}<small>{{ nombre }}</small>{% endif %}</li>{% empty %}<li class="as-meta">Sin respuestas.</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+{% empty %}<div class="as-card as-vacio">La encuesta no tiene preguntas.</div>{% endfor %}

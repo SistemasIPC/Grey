@@ -1,0 +1,57 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as" style="max-width:900px">
+  <div class="as-barra"><a href="{% if evento %}{% url 'evento_detalle' evento.id %}{% else %}{% url 'eventos_lista' %}{% endif %}">&#x1F860; Volver</a></div>
+  <div class="as-cab"><div><h1>{% if evento %}Editar evento{% else %}Nuevo evento{% endif %}</h1>
+    <div class="sub">{% if evento %}Código <span class="as-chip">{{ evento.codigo }}</span> · {% endif %}{% if general %}{{ general }} · {{ general.organo.descripcion }}{% else %}Elija el evento general que va a realizar.{% endif %}{% if not evento and general %} · El código del evento se genera al crearlo.{% endif %}</div></div></div>
+  <form method="post" enctype="multipart/form-data" class="as-card as-form" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    <fieldset><legend>Evento general</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.general clase="ancho" %}
+      {% if general %}<div class="as-campo ancho"><div class="as-meta">
+        <span>{{ general.tipo }}</span><span>{% if general.publico %}Público: miembros y particulares{% else %}Privado: {% for t in general.tipos_miembro.all %}{{ t }}{% if not forloop.last %}, {% endif %}{% empty %}todos los miembros{% endfor %}{% endif %}</span>
+        <span>Capacidad máxima: {{ general.capacidad|default:"sin límite" }}</span>
+        <span>Vigencia: {{ general.fecha_inicio|date:"d/m/Y" }} – {{ general.fecha_fin|date:"d/m/Y"|default:"sin fin" }}</span></div></div>{% endif %}
+    </div></fieldset>
+    {% if general %}
+    <fieldset><legend>Datos del evento</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.nombre clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.lugar %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.capacidad %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.descripcion clase="ancho" %}
+    </div></fieldset>
+    <fieldset><legend>Fechas y horario</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.fecha_inicio %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.fecha_fin %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.hora_inicio %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.hora_fin %}
+    </div><p class="as-meta">Después de guardar puede ajustar el horario de cada día en la ficha del evento.</p></fieldset>
+    <fieldset><legend>Imagen</legend><div class="as-campos">
+      {% if evento.imagen %}<div class="as-campo"><img src="{{ evento.imagen.url }}" alt="" style="max-width:100%; max-height:160px; border-radius:12px; object-fit:cover"></div>{% endif %}
+      <div class="as-campo">{{ form.imagen.label_tag }} {{ form.imagen }}<span class="ayuda">JPG, PNG o WebP, hasta 3 MB.{% if evento.imagen %} Subir una nueva reemplaza la actual.{% endif %}</span>
+        {% for e in form.imagen.errors %}<span class="error">{{ e }}</span>{% endfor %}
+        {% if evento.imagen %}<label style="display:flex; gap:6px; align-items:center; font-weight:500">{{ form.quitar_imagen }} Quitar la imagen</label>{% endif %}</div>
+    </div></fieldset>
+    <fieldset><legend>Condiciones</legend>
+      {% if form.condiciones.field.queryset %}<div class="as-campo ev-checks">{{ form.condiciones.label_tag }} {{ form.condiciones }}</div>
+      {% else %}<p class="as-meta">El evento general no tiene condiciones.</p>{% endif %}
+      <div style="margin-top:10px">{% include 'presbiterio/miembro/_campo.html' with campo=form.condiciones_propias_texto %}</div></fieldset>
+    <fieldset><legend>Inscripción y estado</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.inscripcion_abierta %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.activo %}</div></fieldset>
+    {% endif %}
+    <div class="as-pie">
+      <a class="as-btn claro" href="{% if evento %}{% url 'evento_detalle' evento.id %}{% else %}{% url 'eventos_lista' %}{% endif %}">Cancelar</a>
+      {% if general %}<button class="as-btn primario" type="submit">{% if evento %}Guardar cambios{% else %}Crear evento{% endif %}</button>
+      {% else %}<button class="as-btn primario" type="submit" name="accion" value="elegir">Continuar</button>{% endif %}
+    </div>
+  </form>
+</div>
+{% if not evento %}<script>
+  // Al cambiar de evento general se recarga el formulario con sus condiciones y límites
+  document.getElementById("id_general").addEventListener("change", function () {
+    if (this.value) location.href = "?general=" + this.value;
+  });
+</script>{% endif %}
+{% endblock content %}

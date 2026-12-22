@@ -1,0 +1,21 @@
+<div class="archivo" style="display:block">
+  <div class="acciones" style="justify-content:space-between">
+    <b>{{ r.fecha|date:"d/m/Y" }}</b>
+    {% if puede_editar %}
+    <form method="post" onsubmit="return confirm('¿Eliminar este reporte y sus archivos?');">{% csrf_token %}
+      <input type="hidden" name="accion" value="eliminar"><input type="hidden" name="reporte" value="{{ r.id }}">
+      <button class="enlace-boton" type="submit">Eliminar</button></form>{% endif %}
+  </div>
+  <div style="white-space:pre-line; margin:4px 0">{{ r.descripcion }}</div>
+  <div class="acciones">
+    {% for a in r.archivos.all %}
+      <span class="chip{% if a.principal %} ok{% endif %}">{% if a.principal %}Informe{% else %}Soporte{% endif %}:
+        <a href="{% url 'moderacion_archivo' a.id %}" target="_blank" rel="noopener">{{ a.nombre_original }}</a>{% if a.tamano_mostrar %} · {{ a.tamano_mostrar }}{% endif %}</span>
+    {% endfor %}
+  </div>
+  {% if puede_editar %}
+  <form method="post" enctype="multipart/form-data" class="carga">{% csrf_token %}
+    <input type="hidden" name="accion" value="soportes"><input type="hidden" name="reporte" value="{{ r.id }}">
+    <input type="file" name="soportes" accept="{{ acepta }}" multiple required>
+    <input class="boton" type="submit" value="Agregar soportes"></form>{% endif %}
+</div>

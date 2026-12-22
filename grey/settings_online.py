@@ -40,6 +40,8 @@ SESSION_COOKIE_AGE = 600 #10 minutos
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
+
 # SECURITY WARNING: don't run with debug turned on in production!
 #DEBUG = True
 #DEBUG = os.getenv('DEBUG') == 'True'
@@ -85,6 +87,7 @@ INSTALLED_APPS = [
 #    'django.middleware.csrf.CsrfViewMiddleware',
 #    'django.contrib.auth.middleware.AuthenticationMiddleware',
 #    'django.contrib.messages.middleware.MessageMiddleware',
+#     'presbiterio.middleware.AccesoModulosMiddleware',
 #    'django.middleware.clickjacking.XFrameOptionsMiddleware',
 #]
 
@@ -97,6 +100,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'presbiterio.middleware.AccesoModulosMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 

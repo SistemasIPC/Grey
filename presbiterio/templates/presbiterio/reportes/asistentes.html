@@ -1,0 +1,32 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1150px">
+  <div class="barra-superior"><a href="{% url 'reportes_historial' %}">&#x1F860; Reportes de historial</a></div>
+  <h1>Reporte de asistentes a asambleas</h1>
+  {% include 'presbiterio/reportes/_base.html' %}
+  <form method="get" class="rep-filtros">
+    <label class="texto">Nombre<input type="search" name="nombre" value="{{ f.nombre }}"></label>
+    <label class="texto">Apellido<input type="search" name="apellido" value="{{ f.apellido }}"></label>
+    <label>Tipo de miembro<select name="tipo"><option value="">Todos</option>
+      {% for t in tipos %}<option value="{{ t.id }}" {% if f.tipo == t.id|stringformat:"s" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <input class="boton" type="submit" value="Buscar"> <a href="{% url 'reporte_asistentes' %}">Limpiar</a>
+  </form>
+  <p class="rep-total">{{ pagina.paginator.count }} miembro{{ pagina.paginator.count|pluralize }} con asistencia a asambleas</p>
+  {% for m in pagina %}
+    <section>
+      <div class="acciones" style="justify-content:space-between">
+        <h2>{{ m.nombre_completo }} <span class="nota">· {{ m.id_tipo }}</span></h2>
+        <span class="chip">{{ m.num_asambleas }} asamblea{{ m.num_asambleas|pluralize }}</span>
+      </div>
+      <table class="rep-sub">
+        <thead><tr><th>Asamblea</th><th>Sesiones a las que asistió</th><th>Votaciones en que participó</th></tr></thead>
+        <tbody>{% for fila in m.asistencias %}
+          <tr><td><b>{{ fila.asistente.id_asamblea }}</b><br><span class="nota">{{ fila.asistente.id_asamblea.fecha_inicio|date:"d/m/Y" }} · {{ fila.asistente.id_tipo }} · {{ fila.asistente.id_estado }}</span></td>
+            {% include 'presbiterio/reportes/_participacion.html' %}</tr>
+        {% endfor %}</tbody>
+      </table>
+    </section>
+  {% empty %}<section class="nota">No hay miembros con esos criterios.</section>{% endfor %}
+  {% include 'presbiterio/reportes/_paginacion.html' %}
+</div>
+{% endblock content %}

@@ -1,0 +1,184 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<style>
+  .mv { max-width:640px; margin:0 auto; color:#1f2933; font-size:15px; }
+  .mv h1 { font-size:22px; margin:12px 0 4px; }
+  .mv-sub { font-size:13px; color:#66707c; }
+  .mv-tarjeta { border:1px solid #d9dde3; border-radius:14px; background:#fff; padding:18px; margin:14px 0; }
+  .mv-aviso { padding:12px 14px; border-radius:10px; background:#fff7e6; border:1px solid #f5d79e; color:#8a5a00; }
+  .mv-ok { padding:12px 14px; border-radius:10px; background:#e7f6ec; border:1px solid #abe0bf; color:#067647; }
+  .mv-mocion { border-left:4px solid #1d4ed8; background:#eef3ff; padding:10px 14px; border-radius:8px; margin:10px 0; }
+  .mv-mocion p { margin:6px 0 0; white-space:pre-line; }
+  .mv-opciones { display:grid; gap:12px; margin-top:8px; }
+  .mv-opcion { width:100%; border:2px solid; border-radius:12px; padding:18px; font:inherit; font-size:20px; font-weight:700; cursor:pointer; background:#fff; }
+  .mv-opcion.favor { border-color:#16a34a; color:#067647; } .mv-opcion.favor:hover { background:#e7f6ec; }
+  .mv-opcion.contra { border-color:#dc2626; color:#b42318; } .mv-opcion.contra:hover { background:#fdecea; }
+  .mv-opcion.blanco { border-color:#94a3b8; color:#475569; } .mv-opcion.blanco:hover { background:#f1f5f9; }
+  .mv-opcion:disabled { opacity:.5; cursor:not-allowed; }
+  .mv-cand { display:flex; gap:12px; align-items:center; border:2px solid #d9dde3; border-radius:12px; padding:14px; margin:8px 0; cursor:pointer; font-size:17px; }
+  .mv-cand:has(input:checked) { border-color:#1d4ed8; background:#eef3ff; }
+  .mv-cand input { width:22px; height:22px; }
+  .mv-cand small { display:block; color:#66707c; font-size:12px; }
+  .mv-acciones { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .mv-boton { flex:1; border:0; border-radius:12px; padding:14px; font:inherit; font-size:17px; font-weight:700; cursor:pointer; }
+  .mv-boton.votar { background:#1d4ed8; color:#fff; } .mv-boton.votar:disabled { background:#9db3ec; cursor:not-allowed; }
+  .mv-boton.blanco { background:#fff; border:2px solid #94a3b8; color:#475569; }
+  .mv-espera { display:inline-block; width:8px; height:8px; border-radius:50%; background:#f59e0b; margin-right:6px; animation:mvlat 1.2s infinite; }
+  @keyframes mvlat { 50% { opacity:.25; } }
+</style>
+
+<div class="mv">
+  {% load accesos_menu %}{% tiene_modulo 'mis_votaciones' as ver_historico %}
+  <div class="barra-superior"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a>{% if ver_historico %} · <a href="{% url 'mis_votaciones' %}">🕘 Histórico de mis votaciones</a>{% endif %}</div>
+  <h1>Módulo de asistente de votación</h1>
+  <div class="mv-sub" id="mv-quien"></div>
+  <div id="mv-contenido"></div>
+</div>
+
+{{ estado|json_script:"mv-estado" }}
+<script>
+(function () {
+  const CSRF = "{{ csrf_token }}";
+  const URL_ESTADO = "{% url 'mi_votacion_estado' %}";
+  const URL_VOTAR = "{% url 'mi_votacion_votar' %}";
+  let estado = JSON.parse(document.getElementById("mv-estado").textContent);
+
+  const crear = (tag, props = {}, ...hijos) => {
+    const n = Object.assign(document.createElement(tag), props);
+    hijos.flat().forEach(h => h != null && h !== false && n.append(h));
+    return n;
+  };
+  const espera = texto => crear("div", {className: "mv-aviso"}, crear("span", {className: "mv-espera"}), texto);
+
+  function tarjetaMocion(p) {
+    const c = p.mocion.caracteristicas;
+    return crear("div", {className: "mv-mocion"},
+      crear("b", {textContent: p.mocion.titulo + (p.intento > 1 ? ` · Votación repetida (intento ${p.intento})` : "")}),
+      crear("div", {className: "mv-sub", textContent: `${p.mocion.tipo} · Votación: ${c.votacion}${c.detalle_votacion ? " (" + c.detalle_votacion + ")" : ""}`}),
+      p.mocion.descripcion ? crear("p", {textContent: p.mocion.descripcion}) : null);
+  }
+
+  // Un voto por asistente: una sola opción
+  const OPCIONES = [["a_favor", "A favor", "favor"], ["en_contra", "En contra", "contra"], ["en_blanco", "En blanco", "blanco"]];
+  function formulario(p) {
+    const botones = OPCIONES.map(([clave, texto, clase]) => {
+      const b = crear("button", {type: "button", className: "mv-opcion " + clase, textContent: texto});
+      b.addEventListener("click", async () => {
+        if (!confirm(`¿Confirma su voto "${texto}"? No se podrá cambiar.`)) return;
+        botones.forEach(x => x.disabled = true);
+        try {
+          const r = await fetch(URL_VOTAR, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF},
+                                            body: JSON.stringify({opcion: clave})});
+          const j = await r.json().catch(() => ({message: "Error del servidor"}));
+          if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo registrar el voto");
+          estado = j; pintar();
+        } catch (e) { alert(e.message); botones.forEach(x => x.disabled = false); }
+      });
+      return b;
+    });
+    return crear("div", {}, crear("p", {className: "mv-sub", textContent: "Seleccione su voto:"}),
+                 crear("div", {className: "mv-opciones"}, botones));
+  }
+
+  // ---- Postulación: candidatos según el tipo de votación ----
+  function tarjetaPostulacion(p) {
+    const e = p.eleccion;
+    return crear("div", {className: "mv-mocion"},
+      crear("b", {textContent: e.cargo ? `${e.organo} · Cargo: ${e.cargo}` : `Órgano: ${e.organo}`}),
+      crear("div", {className: "mv-sub", textContent:
+        `${e.cargo ? "Elección del cargo de un órgano" : "Elección de miembros del órgano"} · ${e.puestos} puesto${e.puestos === 1 ? "" : "s"} a elegir`
+        + (p.intento > 1 ? ` · Votación repetida (intento ${p.intento})` : "")}),
+      crear("div", {className: "mv-sub", textContent: `${p.tipo_votacion_display}: ${p.instruccion}`}));
+  }
+  function formularioPostulacion(p) {
+    // Voto único: un solo candidato (opción excluyente). Aprobación y limitado: casillas (limitado con tope).
+    const unico = p.tipo_votacion === "U";
+    const contador = crear("p", {className: "mv-sub"});
+    const votar = crear("button", {type: "button", className: "mv-boton votar", textContent: "Votar", disabled: true});
+    const casillas = p.candidatos.map(c => crear("input", {type: unico ? "radio" : "checkbox", name: "mv-cand", value: c.id}));
+    const marcados = () => casillas.filter(x => x.checked);
+    const actualizar = () => {
+      const n = marcados().length;
+      if (!unico && p.max_votos) casillas.forEach(x => x.disabled = !x.checked && n >= p.max_votos);
+      contador.textContent = unico ? "" : `Marcados: ${n}${p.max_votos ? " de máximo " + p.max_votos : " (sin límite)"}`;
+      votar.disabled = n === 0;
+    };
+    casillas.forEach(x => x.addEventListener("change", actualizar));
+    const enviar = async (cuerpo, texto) => {
+      if (!confirm(`¿Confirma su voto${texto}? No se podrá cambiar.`)) return;
+      votar.disabled = blanco.disabled = true;
+      try {
+        const r = await fetch(URL_VOTAR, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF},
+                                          body: JSON.stringify(cuerpo)});
+        const j = await r.json().catch(() => ({message: "Error del servidor"}));
+        if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo registrar el voto");
+        estado = j; pintar();
+      } catch (err) { alert(err.message); blanco.disabled = false; actualizar(); }
+    };
+    votar.addEventListener("click", () => {
+      const ids = marcados().map(x => Number(x.value));
+      const nombres = p.candidatos.filter(c => ids.includes(c.id)).map(c => c.nombre).join(", ");
+      enviar({candidatos: ids}, ` por: ${nombres}`);
+    });
+    const blanco = crear("button", {type: "button", className: "mv-boton blanco", textContent: "Votar en blanco"});
+    blanco.addEventListener("click", () => enviar({en_blanco: true}, " EN BLANCO"));
+    actualizar();
+    return crear("div", {},
+      crear("p", {className: "mv-sub", textContent: unico ? "Seleccione un candidato:" : "Seleccione los candidatos:"}),
+      p.candidatos.map((c, i) => crear("label", {className: "mv-cand"}, casillas[i],
+        crear("span", {}, c.nombre, crear("small", {textContent: c.tipo})))),
+      contador, crear("div", {className: "mv-acciones"}, votar, blanco));
+  }
+  function cuerpoPostulacion(p) {
+    if (p.modalidad !== "S") return [tarjetaPostulacion(p), espera("Esta votación se registra manualmente en la mesa.")];
+    const v = estado.mi_voto_postulacion;
+    if (v) return [tarjetaPostulacion(p), crear("div", {className: "mv-ok"},
+      crear("b", {textContent: `✓ Su voto fue registrado a las ${v.hora}.`}),
+      crear("div", {textContent: v.en_blanco ? "Su voto: en blanco" : `Su voto: ${v.candidatos.join(", ")}`}))];
+    return [tarjetaPostulacion(p), formularioPostulacion(p)];
+  }
+
+  function pintar() {
+    $quien.textContent = estado.asistente ? `${estado.asistente} · ${estado.sesion}` : "";
+    const cont = document.getElementById("mv-contenido");
+    const p = estado.proceso;
+    let cuerpo;
+    if (!estado.habilitado) {
+      cuerpo = crear("div", {className: "mv-aviso", textContent: estado.motivo});
+    } else if (!p && estado.postulacion) {
+      cuerpo = cuerpoPostulacion(estado.postulacion);
+    } else if (!p) {
+      cuerpo = espera("No hay una votación abierta en este momento. Esta página se actualiza sola.");
+    } else if (p.modalidad !== "S") {
+      cuerpo = [tarjetaMocion(p), espera("Esta votación se registra manualmente en la mesa.")];
+    } else if (estado.mi_voto) {
+      const v = estado.mi_voto;
+      cuerpo = [tarjetaMocion(p), crear("div", {className: "mv-ok"},
+        crear("b", {textContent: `✓ Su voto fue registrado a las ${v.hora}.`}),
+        crear("div", {textContent: `Su voto: ${v.opcion_display}`}))];
+    } else {
+      cuerpo = [tarjetaMocion(p), formulario(p)];
+    }
+    cont.replaceChildren(crear("div", {className: "mv-tarjeta"}, cuerpo));
+  }
+  const $quien = document.getElementById("mv-quien");
+
+  // Se actualiza sola: detecta cuándo se abre o cierra la votación
+  async function refrescar() {
+    try {
+      const r = await fetch(URL_ESTADO, {headers: {"Accept": "application/json"}});
+      const j = await r.json();
+      const firma = e => JSON.stringify([e.habilitado, e.proceso && e.proceso.id, e.proceso && e.proceso.modalidad, !!e.mi_voto,
+                                         e.postulacion && e.postulacion.id, e.postulacion && e.postulacion.modalidad, !!e.mi_voto_postulacion,
+                                         e.postulacion && e.postulacion.tipo_votacion, e.postulacion && e.postulacion.max_votos]);
+      const cambio = firma(j) !== firma(estado);
+      estado = j;
+      if (cambio) pintar();
+    } catch (_) { /* reintenta */ }
+  }
+  pintar();
+  setInterval(refrescar, 3000);
+})();
+</script>
+{% endblock content %}

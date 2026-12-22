@@ -1,0 +1,41 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/accesos/_estilos.html' %}
+<div class="as" style="max-width:1000px">
+  {% url 'configuracion_presbiterio' as v %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=v volver_texto="Configuración del presbiterio" %}
+  <div class="as-cab"><div><h1>Usuarios y accesos</h1><div class="sub">{{ org.nombre }}</div></div></div>
+  {% include 'presbiterio/accesos/_tabs.html' %}
+
+  <form method="POST" class="as-card as-form" novalidate>
+    {% csrf_token %}
+    <p class="ac-nota">Quien tenga <b>vigente</b> el cargo indicado en el órgano indicado podrá usar el módulo, sin necesidad de
+      perfil. Ejemplo: <b>Consistorios</b> → Comité de Evangelismo · Secretario. Si termina su período en el órgano, pierde el acceso.</p>
+    {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    <div class="as-campos" style="grid-template-columns:repeat(3, minmax(0,1fr))">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.modulo %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.organo %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.cargo %}
+    </div>
+    <div class="as-pie"><button class="as-btn primario" type="submit">Dar acceso</button></div>
+  </form>
+
+  <div class="as-card" style="margin-top:14px">
+    <h2 style="margin:0 0 8px; font-size:16px">Accesos configurados <span class="as-chip">{{ total }}</span></h2>
+    {% for seccion, mods in secciones %}
+      {% for clave, nombre, reglas in mods %}{% if reglas %}
+        <div class="ac-fila" id="mod-{{ clave }}">
+          <div><b>{{ nombre }}</b> <span class="ac-origen">· {{ seccion }}</span>
+            {% for a in reglas %}
+              <form method="POST" action="{% url 'accesos_cargo_quitar' a.id %}" style="display:inline"
+                    onsubmit="return confirm('¿Quitar el acceso de {{ a.cargo|escapejs }} de {{ a.organo|escapejs }} a «{{ nombre|escapejs }}»?')">
+                {% csrf_token %}<span class="ac-mod" style="display:inline-flex; gap:6px; align-items:center; margin:4px 4px 0 0">{{ a.organo }} · {{ a.cargo }}
+                  <button type="submit" title="Quitar" style="border:0; background:none; color:#b42318; cursor:pointer; padding:0">✕</button></span></form>
+            {% endfor %}</div>
+          <a class="as-btn claro" href="?modulo={{ clave }}">+ Otro cargo</a>
+        </div>
+      {% endif %}{% endfor %}
+    {% endfor %}
+    {% if not total %}<p class="ac-nota">Ningún cargo tiene acceso por ahora.</p>{% endif %}
+  </div>
+</div>
+{% endblock content %}

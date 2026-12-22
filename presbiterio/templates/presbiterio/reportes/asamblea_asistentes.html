@@ -1,0 +1,21 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1150px">
+  <div class="barra-superior"><a href="javascript:history.back()">&#x1F860; Volver al reporte</a></div>
+  <h1>Asistentes · {{ asamblea }}</h1>
+  {% include 'presbiterio/reportes/_base.html' %}
+  <p class="rep-total">{{ filas|length }} asistente{{ filas|length|pluralize }} · Asistencia a sesiones según las verificaciones de quórum; votos registrados por el sistema de votación.</p>
+  <section>
+    <table>
+      <thead><tr><th>Asistente</th><th>Tipo · estado</th><th>Sesiones a las que asistió</th><th>Votaciones en que participó</th></tr></thead>
+      <tbody>
+      {% for fila in filas %}
+        <tr><td><b>{{ fila.asistente.id_miembro.nombre_completo }}</b><br><span class="nota">{{ fila.asistente.id_miembro.id_tipo }}</span></td>
+          <td>{{ fila.asistente.id_tipo }} · {{ fila.asistente.id_estado }}</td>
+          {% include 'presbiterio/reportes/_participacion.html' %}</tr>
+      {% empty %}<tr><td colspan="4" class="nota">La asamblea no tiene asistentes.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock content %}

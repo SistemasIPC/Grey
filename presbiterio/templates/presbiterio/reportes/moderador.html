@@ -1,0 +1,21 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act">
+  <div class="barra-superior"><a href="{% url 'reporte_moderadores' %}?{{ filtros_url }}">&#x1F860; Seguimiento de moderadores</a></div>
+  <h1>Reportes de {{ miembro.nombre_completo }}</h1>
+  {% include 'presbiterio/reportes/_base.html' %}
+  <p class="nota">Iglesias a cargo: {% for m in iglesias %}{{ m.iglesia.nombre }} (desde {{ m.fecha_inicio|date:"d/m/Y" }}){% if not forloop.last %}, {% endif %}{% empty %}ninguna{% endfor %}
+    {% if f.desde or f.hasta %} · Reportes {% if f.desde %}desde {{ f.desde }}{% endif %} {% if f.hasta %}hasta {{ f.hasta }}{% endif %}{% endif %}</p>
+  <section>
+    {% for r in reportes %}
+      <div class="archivo" style="display:block">
+        <b>{{ r.fecha|date:"d/m/Y" }}</b> · {{ r.moderacion.iglesia.nombre }}
+        <div style="white-space:pre-line; margin:4px 0">{{ r.descripcion }}</div>
+        <div class="acciones">{% for a in r.archivos.all %}
+          <span class="chip{% if a.principal %} ok{% endif %}">{% if a.principal %}Informe{% else %}Soporte{% endif %}:
+            <a href="{% url 'moderacion_archivo' a.id %}" target="_blank" rel="noopener">{{ a.nombre_original }}</a>{% if a.tamano_mostrar %} · {{ a.tamano_mostrar }}{% endif %}</span>{% endfor %}</div>
+      </div>
+    {% empty %}<p class="nota">No hay reportes{% if f.desde or f.hasta %} en ese rango de fechas{% endif %}.</p>{% endfor %}
+  </section>
+</div>
+{% endblock content %}

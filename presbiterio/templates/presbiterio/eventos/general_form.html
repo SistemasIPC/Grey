@@ -1,0 +1,49 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as" style="max-width:900px">
+  <div class="as-barra"><a href="{% url 'eventos_config' %}">&#x1F860; Configuración de eventos</a></div>
+  <div class="as-cab"><div><h1>{% if general %}Editar evento general{% else %}Nuevo evento general{% endif %}</h1>
+    <div class="sub">{% if general %}Código <span class="as-chip">{{ general.codigo }}</span> · {{ general.nombre }}{% else %}Defina el evento que realizará el órgano. El código de 6 caracteres se genera al guardar.{% endif %}</div></div></div>
+  <form method="post" class="as-card as-form" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="as-alerta">{{ form.non_field_errors }}</div>{% endif %}
+    <fieldset><legend>Identificación</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.tipo %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.nombre clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.organo %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.activo %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.descripcion clase="ancho" %}
+    </div></fieldset>
+    <fieldset><legend>Capacidad y cantidad</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.capacidad %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.cantidad %}
+    </div></fieldset>
+    <fieldset><legend>Vigencia</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.fecha_inicio %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.fecha_fin %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.recurrente %}
+      <div id="campo-frecuencia">{% include 'presbiterio/miembro/_campo.html' with campo=form.frecuencia %}</div>
+    </div>
+    <p class="as-meta">Sin fecha fin y recurrente: los órganos realizan la cantidad indicada en cada periodo (p. ej. 1 mensual).</p></fieldset>
+    <fieldset><legend>¿Quiénes pueden inscribirse?</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.publico clase="ancho" %}
+      <div class="as-campo ancho ev-checks" id="campo-tipos">{{ form.tipos_miembro.label_tag }} {{ form.tipos_miembro }}
+        <span class="ayuda">{{ form.tipos_miembro.help_text }}</span></div>
+    </div></fieldset>
+    <fieldset><legend>Condiciones</legend>
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.condiciones_texto clase="ancho" %}</fieldset>
+    <div class="as-pie"><a class="as-btn claro" href="{% url 'eventos_config' %}">Cancelar</a>
+      <button class="as-btn primario" type="submit">Guardar</button></div>
+  </form>
+</div>
+<script>
+(function () {
+  const rec = document.getElementById("id_recurrente"), pub = document.getElementById("id_publico");
+  function ver() {
+    document.getElementById("campo-frecuencia").hidden = !rec.checked;
+    document.getElementById("campo-tipos").hidden = pub.checked;
+  }
+  rec.addEventListener("change", ver); pub.addEventListener("change", ver); ver();
+})();
+</script>
+{% endblock content %}

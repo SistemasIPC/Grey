@@ -1,0 +1,59 @@
+{% load eventos_tags %}<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ evento.nombre }} · Pantalla</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#fff;
+         background:#0f172a {% if evento.imagen %}url('{{ evento.imagen.url }}'){% elif banner %}url('{{ banner }}'){% endif %} center/cover fixed; }
+  .velo { min-height:100vh; background:linear-gradient(160deg, rgba(15,23,42,.92), rgba(29,78,216,.78)); padding:4vh 5vw; display:flex; flex-direction:column; }
+  header small { text-transform:uppercase; letter-spacing:.12em; opacity:.8; font-size:1.6vw; }
+  header h1 { margin:.4vh 0 0; font-size:4.4vw; line-height:1.1; }
+  header .sub { opacity:.85; font-size:1.8vw; margin-top:1vh; }
+  .centro { flex:1; display:grid; grid-template-columns:1.2fr 1fr; gap:4vw; align-items:center; margin-top:3vh; }
+  .cifra { font-size:15vw; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  .cifra small { font-size:3vw; font-weight:600; opacity:.8; }
+  .etq { font-size:2.2vw; opacity:.9; margin-top:1vh; }
+  .barra { height:2.2vh; background:rgba(255,255,255,.2); border-radius:99px; overflow:hidden; margin-top:3vh; }
+  .barra span { display:block; height:100%; background:#4ade80; border-radius:99px; transition:width .6s; }
+  .lista { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); border-radius:2vw; padding:3vh 2.5vw; }
+  .lista h2 { margin:0 0 1.5vh; font-size:2vw; opacity:.85; font-weight:600; }
+  .lista ul { list-style:none; padding:0; margin:0; }
+  .lista li { display:flex; justify-content:space-between; font-size:2.1vw; padding:1vh 0; border-bottom:1px solid rgba(255,255,255,.12); }
+  .lista li span:last-child { opacity:.7; }
+  .nuevo { animation:entra .8s ease; } @keyframes entra { from { background:rgba(74,222,128,.35); } to { background:transparent; } }
+  footer { display:flex; justify-content:space-between; opacity:.7; font-size:1.4vw; margin-top:2vh; }
+  @media (max-width:800px) { .centro { grid-template-columns:1fr; } header h1 { font-size:8vw; } .cifra { font-size:28vw; } .etq, .lista li { font-size:4.5vw; } }
+</style></head>
+<body><div class="velo">
+  <header><small>{{ evento.general.organizacion.nombre }} · {{ evento.general.organo.descripcion }}</small>
+    <h1>{{ evento.nombre }}</h1>
+    <div class="sub">{% if dia %}{{ dia.fecha|dia_sin_anio }}{% if dia.hora_inicio %} · {{ dia.hora_inicio|time:"H:i" }}{% if dia.hora_fin %} – {{ dia.hora_fin|time:"H:i" }}{% endif %}{% endif %}{% endif %}{% if evento.lugar %} · {{ evento.lugar }}{% endif %}</div></header>
+  <div class="centro">
+    <div><div class="cifra"><span id="asistentes">{{ vivo.asistentes }}</span><small> / <span id="inscritos">{{ vivo.inscritos }}</span></small></div>
+      <div class="etq">asistentes registrados de los inscritos</div>
+      <div class="barra"><span id="barra" style="width:{{ vivo.porcentaje }}%"></span></div></div>
+    <div class="lista"><h2>Últimos en llegar</h2><ul id="ultimos">{% for u in vivo.ultimos %}<li><span>{{ u.nombre }}</span><span>{{ u.hora }}</span></li>{% empty %}<li><span>Esperando el primer registro…</span><span></span></li>{% endfor %}</ul></div>
+  </div>
+  <footer><span>Evento {{ evento.codigo }} · {{ evento.general.tipo }}</span><span id="hora"></span></footer>
+</div>
+<script>
+(function () {
+  const URL = "{% url 'evento_estado' evento.id %}{% if dia %}?dia={{ dia.id }}{% endif %}";
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let ultimo = {{ vivo.asistentes }};
+  async function actualizar() {
+    try {
+      const v = await (await fetch(URL, {headers: {"Accept": "application/json"}})).json();
+      document.getElementById("asistentes").textContent = v.asistentes;
+      document.getElementById("inscritos").textContent = v.inscritos;
+      document.getElementById("barra").style.width = v.porcentaje + "%";
+      const nuevos = v.asistentes - ultimo; ultimo = v.asistentes;
+      document.getElementById("ultimos").innerHTML = v.ultimos.length
+        ? v.ultimos.map((u, i) => `<li class="${i < nuevos ? "nuevo" : ""}"><span>${esc(u.nombre)}</span><span>${esc(u.hora)}</span></li>`).join("")
+        : "<li><span>Esperando el primer registro…</span><span></span></li>";
+    } catch (e) { /* sin conexión: se reintenta */ }
+  }
+  function reloj() { document.getElementById("hora").textContent = new Date().toLocaleTimeString("es-CO", {hour: "2-digit", minute: "2-digit"}); }
+  setInterval(actualizar, 5000); setInterval(reloj, 15000); reloj();
+})();
+</script></body></html>

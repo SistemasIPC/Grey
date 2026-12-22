@@ -1,0 +1,24 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<div class="barra-superior">
+    <a href="{% url 'gestion_organo_list' %}">&#x1F860; Volver</a>
+</div>
+
+<div class="cuerpo-tarjeta">
+    {% if relaciones %}
+        <p>No se puede eliminar el órgano <b>{{ organo.descripcion }}</b> porque tiene registros asociados:</p>
+        <ul>
+            {% for nombre, cantidad in relaciones.items %}<li>{{ cantidad }} {{ nombre }}</li>{% endfor %}
+        </ul>
+        <p>Eliminarlo borraría también esa información. Si ya no funciona, cambie su estado a inactivo.</p>
+        <a class="boton" href="{% url 'gestion_organo_update' organo.id %}">Editar órgano</a>
+    {% else %}
+        <form method="POST">
+            {% csrf_token %}
+            <p>Vas a eliminar el órgano: "{{ organo.descripcion }}" ({{ organo.codigo }}).</p>
+            <input class="boton" type="submit" value="Eliminar">
+        </form>
+    {% endif %}
+</div>
+{% endblock content %}

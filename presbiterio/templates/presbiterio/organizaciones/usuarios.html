@@ -1,0 +1,19 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/organizaciones/_estilos.html' %}
+{% include 'presbiterio/accesos/_estilos.html' %}
+<div class="as" style="max-width:900px">
+  {% url 'configuracion_presbiterio' as v %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=v volver_texto="Configuración del presbiterio" %}
+  <div class="as-cab"><div><h1>Usuarios y accesos</h1>
+    <div class="sub">{{ org.nombre }} · solo puede haber un superusuario a la vez</div></div></div>
+  {% include 'presbiterio/accesos/_tabs.html' %}
+  {% if sin_perfil %}<div class="ac-aviso">{{ sin_perfil }} usuario{{ sin_perfil|pluralize }} activo{{ sin_perfil|pluralize }} sin perfil ni módulos:
+    no ve{{ sin_perfil|pluralize:"n" }} ninguna opción del menú. Asígneles un perfil con «Accesos».</div>{% endif %}
+  <div class="as-card">
+    <p class="og-ayuda">Usted es el superusuario. Puede traspasar el rol a otro usuario activo (usted dejará de serlo)
+      y activar o desactivar a los demás usuarios. Un usuario inactivo no puede iniciar su gestión como superusuario.</p>
+    {% include 'presbiterio/organizaciones/_usuarios.html' with modo="presbiterio" %}
+    {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+  </div>
+</div>
+{% endblock content %}

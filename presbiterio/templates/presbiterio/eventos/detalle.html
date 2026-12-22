@@ -1,0 +1,65 @@
+{% extends 'presbiterio/principal.html' %}
+{% load eventos_tags %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as">
+  {% include 'presbiterio/eventos/_cabecera_evento.html' with tab='ficha' %}
+  <div class="ev-cifras">
+    <div><b>{{ resumen.inscritos }}</b><span>inscritos{% if resumen.capacidad %} de {{ resumen.capacidad }}{% else %} · sin límite{% endif %}</span></div>
+    <div class="ok"><b>{{ resumen.asistieron }}</b><span>asistieron al menos un día</span></div>
+    <div><b>{{ resumen.num_dias }}</b><span>día{{ resumen.num_dias|pluralize }} programado{{ resumen.num_dias|pluralize }}</span></div>
+    <div><b>{{ resumen.particulares }}</b><span>particulares</span></div>
+  </div>
+  <div class="ev-grid2">
+    <div>
+      <div class="as-card">
+        <h3 style="margin:0 0 8px">Enlace público de inscripción</h3>
+        {% if motivo_cierre %}<div class="as-alerta" style="margin-top:0">Ahora no se puede inscribir por el enlace: {{ motivo_cierre }}</div>{% endif %}
+        <div class="ev-enlace"><input id="enlace" value="{{ enlace }}" readonly onclick="this.select()">
+          <button class="as-btn claro" type="button" onclick="navigator.clipboard.writeText(document.getElementById('enlace').value); this.textContent='✔ Copiado'">Copiar</button>
+          <a class="as-btn claro" href="{{ enlace }}" target="_blank">Abrir</a></div>
+        <p class="as-meta" style="margin-top:8px">{% if evento.general.publico %}Evento público: se inscriben miembros de la organización o particulares.
+          {% else %}Evento privado: solo miembros de la organización{% if evento.general.tipos_miembro.all %} ({% for t in evento.general.tipos_miembro.all %}{{ t }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}.{% endif %}</p>
+      </div>
+      <div class="as-card" style="margin-top:14px">
+        <h3 style="margin:0 0 8px">Horario por día</h3>
+        <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="horario">
+          <table class="ev-tabla"><thead><tr><th>Día</th><th>Inicio</th><th>Fin</th><th class="num">Asistentes</th></tr></thead><tbody>
+          {% for d in resumen.dias %}<tr><td><b>{{ d.dia.fecha|dia_medio }}</b></td>
+            <td><input type="time" name="ini_{{ d.dia.id }}" value="{{ d.dia.hora_inicio|time:'H:i' }}"></td>
+            <td><input type="time" name="fin_{{ d.dia.id }}" value="{{ d.dia.hora_fin|time:'H:i' }}"></td>
+            <td class="num">{{ d.asistentes }}</td></tr>{% endfor %}
+          </tbody></table>
+          <div class="as-pie"><button class="as-btn primario" type="submit">Guardar horario</button></div>
+        </form>
+      </div>
+    </div>
+    <div>
+      <div class="as-card">
+        <h3 style="margin:0 0 6px">Datos</h3>
+        {% if evento.lugar %}<p style="margin:4px 0">📍 {{ evento.lugar }}</p>{% endif %}
+        {% if evento.descripcion %}<p style="margin:4px 0; white-space:pre-line">{{ evento.descripcion }}</p>{% endif %}
+        <p class="as-meta">Capacidad: {{ evento.capacidad_efectiva|default:"sin límite" }} · Inscripción por enlace: {% if evento.inscripcion_abierta %}abierta{% else %}cerrada{% endif %}
+          · {% if evento.activo %}Activo{% else %}<b style="color:var(--peligro)">Inactivo</b>{% endif %}</p>
+        <h3 style="margin:14px 0 6px">Condiciones</h3>
+        {% if condiciones %}<ul class="ev-lista-simple">{% for c in condiciones %}<li>{{ c.texto }}{% if c.evento_id %} <span class="as-chip">propia</span>{% endif %}</li>{% endfor %}</ul>
+        {% else %}<p class="as-meta">Sin condiciones.</p>{% endif %}
+        <div class="as-pie" style="flex-wrap:wrap">
+          <a class="as-btn claro" href="{% url 'evento_editar' evento.id %}">✏️ Editar</a>
+          {% if resumen.inscritos %}<a class="as-btn claro" href="{% url 'mensaje_nuevo' %}?evento={{ evento.id }}">✉️ Mensaje a inscritos</a>{% endif %}
+          <form method="post">{% csrf_token %}
+            {% if evento.inscripcion_abierta %}<button class="as-btn claro" name="accion" value="cerrar">Cerrar inscripción</button>
+            {% else %}<button class="as-btn claro" name="accion" value="abrir">Abrir inscripción</button>{% endif %}
+            {% if evento.activo %}<button class="as-btn claro" name="accion" value="desactivar">Desactivar</button>
+            {% else %}<button class="as-btn claro" name="accion" value="activar">Activar</button>{% endif %}
+            {% if evento.cancelado %}<button class="as-btn claro" name="accion" value="reactivar">Reactivar</button>
+            {% else %}<button class="as-btn peligro" name="accion" value="cancelar" onclick="return confirm('¿Cancelar el evento? No contará como realizado.')">Cancelar evento</button>{% endif %}
+          </form>
+          {% if not resumen.inscritos %}<form method="post" action="{% url 'evento_eliminar' evento.id %}" onsubmit="return confirm('¿Eliminar el evento?')">{% csrf_token %}
+            <button class="as-btn claro">🗑 Eliminar</button></form>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock content %}

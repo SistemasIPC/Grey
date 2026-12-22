@@ -1,0 +1,28 @@
+{% include 'presbiterio/actas/_estilos.html' %}
+<style>
+  .bus-nav { display:flex; gap:4px; border-bottom:2px solid #d9dde3; margin:6px 0 14px; flex-wrap:wrap; }
+  .bus-nav a { padding:9px 14px; text-decoration:none; color:#66707c; font-weight:600; border-bottom:3px solid transparent; margin-bottom:-2px; }
+  .bus-nav a.actual { color:#1d4ed8; border-bottom-color:#1d4ed8; }
+  .bus-filtros { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; background:#f5f7fa; border:1px solid #d9dde3; border-radius:12px; padding:12px; }
+  .bus-filtros label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:#66707c; }
+  .bus-filtros input, .bus-filtros select { padding:7px 9px; border:1px solid #d9dde3; border-radius:8px; font:inherit; min-width:120px; background:#fff; }
+  .bus-filtros input[type=number] { min-width:0; width:110px; }
+  .bus-filtros .texto { flex:1; min-width:240px; }
+  .bus-filtros .boton { padding:8px 16px; border:0; border-radius:8px; background:#1d4ed8; color:#fff; font-weight:600; cursor:pointer; }
+  .bus-filtros .limpiar { align-self:center; font-size:13px; }
+  .bus-por { display:flex; gap:6px; width:100%; }
+  .bus-por label { flex-direction:row; align-items:center; gap:6px; padding:6px 12px; border:1px solid #d9dde3; border-radius:999px; background:#fff; color:#1f2933; font-size:13px; cursor:pointer; }
+  .bus-por label:has(input:checked) { border-color:#1d4ed8; background:#eef3ff; color:#1d4ed8; font-weight:600; }
+  .bus-por input { min-width:0; margin:0; }
+  .bus-total { margin:12px 2px 4px; font-size:13px; color:#66707c; }
+  .bus-item { border:1px solid #d9dde3; border-radius:12px; padding:12px 14px; margin:10px 0; background:#fff; }
+  .bus-item h3 { font-size:15px; margin:0 0 4px; }
+  .bus-meta { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; font-size:12px; color:#66707c; }
+  .bus-texto { margin:8px 0 0; white-space:pre-line; }
+  .bus-item details summary { cursor:pointer; color:#1d4ed8; font-weight:600; font-size:13px; margin-top:6px; }
+  .bus-archivos { margin-top:8px; border-top:1px solid #eef0f3; }
+  .bus-archivos .archivo { padding:7px 2px; }
+  .bus-archivos .descargar { font-size:12px; padding:4px 10px; border:1px solid #c3d4ff; border-radius:8px; background:#f4f8ff; text-decoration:none; font-weight:600; }
+  .bus-vacio { text-align:center; padding:28px 10px; color:#66707c; border:1px dashed #d9dde3; border-radius:12px; margin-top:12px; }
+  mark { background:#fff1b8; padding:0 1px; border-radius:2px; }
+</style>

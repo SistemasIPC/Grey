@@ -1,0 +1,8 @@
+{% if mostrar %}
+  {% if habilitado %}
+    <a class="btn btn-primary boton-votacion" href="{% url 'mi_votacion' %}">🗳️ Módulo de asistente de votación</a>
+  {% else %}
+    <button type="button" class="btn btn-secondary boton-votacion" disabled title="{{ motivo }}">🗳️ Módulo de asistente de votación</button>
+    <small class="boton-votacion-motivo">{{ motivo }}</small>
+  {% endif %}
+{% endif %}

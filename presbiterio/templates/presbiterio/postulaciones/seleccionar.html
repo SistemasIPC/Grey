@@ -1,0 +1,29 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+{% include 'presbiterio/postulaciones/_estilos.html' %}
+<div class="pos" style="max-width:760px">
+  <div class="barra-superior"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="pos-cabecera"><div><h1>{{ titulo }}</h1>
+    <div class="pos-sub">Seleccione la asamblea. Solo se listan las asambleas que no están cerradas.</div></div></div>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  {% if asambleas %}
+    <form method="get" class="pos-organo" style="padding:16px">
+      <label for="sel" style="display:block; margin-bottom:6px"><b>Asamblea</b></label>
+      <div class="pos-agregar">
+        <select id="sel" name="asamblea" required>
+          <option value="">Seleccione una asamblea…</option>
+          {% for a in asambleas %}<option value="{{ a.id }}">N.º {{ a.numero }} · {{ a.titulo }} ({{ a.fecha_inicio|date:"d/m/Y" }}{% if a.id_estado %} · {{ a.id_estado }}{% endif %})</option>{% endfor %}
+        </select>
+        <button type="submit" class="pos-btn primario">Continuar</button>
+      </div>
+    </form>
+    <div class="pos-pasos">
+      {% if paso == "configurar" %}<span class="actual">1. Configurar postulaciones</span><a href="{% url 'postulacion_inicio_hacer' %}">2. Hacer postulaciones</a>
+      {% else %}<a href="{% url 'postulacion_inicio_configurar' %}">1. Configurar postulaciones</a><span class="actual">2. Hacer postulaciones</span>{% endif %}
+    </div>
+  {% else %}
+    <div class="pos-vacio">No hay asambleas abiertas. Las postulaciones de asambleas cerradas se consultan en el reporte de postulaciones.</div>
+  {% endif %}
+</div>
+{% endblock content %}

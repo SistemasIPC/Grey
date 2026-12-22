@@ -1,0 +1,27 @@
+{% load accesos_menu %}{# Uso: {% include 'presbiterio/_paginador.html' with pagina=<Page> %} · conserva los filtros de la búsqueda #}
+{% if pagina.paginator.num_pages > 1 %}
+<nav class="pg" aria-label="Paginación">
+  <span class="pg-info">{{ pagina.start_index }}–{{ pagina.end_index }} de {{ pagina.paginator.count }}</span>
+  <div class="pg-botones">
+    {% if pagina.has_previous %}<a href="{% url_pagina pagina.previous_page_number %}" aria-label="Página anterior">‹</a>{% else %}<span class="off">‹</span>{% endif %}
+    {% paginas_cercanas pagina as numeros %}
+    {% for n in numeros %}
+      {% if n == pagina.paginator.ELLIPSIS %}<span class="dots">…</span>
+      {% elif n == pagina.number %}<span class="actual" aria-current="page">{{ n }}</span>
+      {% else %}<a href="{% url_pagina n %}">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if pagina.has_next %}<a href="{% url_pagina pagina.next_page_number %}" aria-label="Página siguiente">›</a>{% else %}<span class="off">›</span>{% endif %}
+  </div>
+</nav>
+<style>
+  .pg { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin:14px 0 4px; font-size:14px; }
+  .pg-info { color:#66707c; }
+  .pg-botones { display:flex; gap:4px; flex-wrap:wrap; }
+  .pg-botones a, .pg-botones span { min-width:34px; height:34px; padding:0 8px; display:inline-flex; align-items:center; justify-content:center;
+                                    border-radius:9px; border:1px solid #e3e7ee; background:#fff; color:#1f2937; text-decoration:none; font-weight:600; }
+  .pg-botones a:hover { border-color:#1d4ed8; color:#1d4ed8; }
+  .pg-botones .actual { background:#1d4ed8; border-color:#1d4ed8; color:#fff; }
+  .pg-botones .off { color:#cbd5e1; }
+  .pg-botones .dots { border:0; background:none; color:#94a3b8; min-width:20px; }
+</style>
+{% endif %}

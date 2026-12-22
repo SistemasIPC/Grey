@@ -1,0 +1,8 @@
+<table class="ev-tabla"><thead><tr><th>Evento</th><th>Órgano</th><th>Fechas</th><th>Estado</th><th>Días asistidos</th></tr></thead><tbody>
+{% for x in filas %}<tr><td><b>{{ x.evento.nombre }}</b><div class="as-meta">{{ x.evento.codigo }} · {{ x.evento.general.tipo }}</div></td>
+  <td>{{ x.evento.general.organo.descripcion }}</td>
+  <td>{{ x.evento.fecha_inicio|date:"d/m/Y" }}{% if x.evento.fecha_fin != x.evento.fecha_inicio %} – {{ x.evento.fecha_fin|date:"d/m/Y" }}{% endif %}</td>
+  <td><span class="as-chip">{{ x.estado }}</span></td>
+  <td><b>{{ x.asistidos|length }}</b> de {{ x.dias }}{% if x.asistidos %}<div class="as-meta">{% for d in x.asistidos %}{{ d.fecha|date:"d/m" }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% elif x.estado != 'Programado' %}<div class="as-meta">Inscrito, no asistió</div>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="as-vacio">{{ vacio }}</td></tr>{% endfor %}
+</tbody></table>

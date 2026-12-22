@@ -1,0 +1,31 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/encuestas/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab"><div><h1>Encuestas</h1><div class="sub">Encuestas propias con enlace público, para miembros, asambleas, eventos u órganos.</div></div>
+    {% if puede_crear %}<a class="as-btn primario" href="{% url 'encuesta_crear' %}">+ Nueva encuesta</a>{% endif %}</div>
+  <form method="get" class="as-filtros">
+    <label class="texto">Buscar<input type="search" name="q" value="{{ f.q }}" placeholder="Título o código"></label>
+    <label>Para<select name="ambito"><option value="">Todas</option>{% for c, t in ambitos %}<option value="{{ c }}" {% if f.ambito == c %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Estado<select name="estado"><option value="">Todos</option>{% for c, t in estados %}<option value="{{ c }}" {% if f.estado == c %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <button class="as-btn primario" type="submit">Filtrar</button>
+  </form>
+  <div class="as-lista">
+  {% for e in pagina %}
+    <div class="as-item {% if e.estado == 'C' %}cerrada{% endif %}">
+      <div class="ev-portada">📋</div>
+      <div><a class="as-titulo" href="{% if e.gestiona %}{% url 'encuesta_detalle' e.id %}{% else %}{% url 'encuesta_resultados' e.id %}{% endif %}">{{ e.titulo }}</a>
+        <div class="as-meta"><span class="as-chip">{{ e.codigo }}</span>
+          <span class="as-chip {% if e.estado_txt == 'Abierta' %}abierta{% elif e.estado == 'B' %}aviso{% endif %}">{{ e.estado_txt }}</span>
+          <span>{{ e.destino }}</span><span>{{ e.get_audiencia_display }}</span>{% if e.anonima %}<span>Anónima</span>{% endif %}
+          <span>❓ {{ e.n_preg }} pregunta{{ e.n_preg|pluralize }}</span><span>✍️ {{ e.n_resp }} respuesta{{ e.n_resp|pluralize }}</span>
+          {% if e.cierra %}<span>⏰ cierra {{ e.cierra|date:"d/m/Y H:i" }}</span>{% endif %}</div></div>
+      <div class="as-acciones"><a class="as-ico" href="{% url 'encuesta_resultados' e.id %}" title="Resultados">📊</a>
+        {% if e.gestiona %}<a class="as-ico" href="{% url 'encuesta_editar' e.id %}" title="Editar">✏️</a>{% endif %}</div>
+    </div>
+  {% empty %}<div class="as-card as-vacio">{% if puede_crear %}Todavía no hay encuestas. Use «Nueva encuesta» para crear una.{% else %}No hay encuestas para mostrar.{% endif %}</div>{% endfor %}
+  </div>
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

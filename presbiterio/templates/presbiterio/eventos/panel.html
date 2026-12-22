@@ -1,0 +1,117 @@
+{% extends 'presbiterio/principal.html' %}
+{% load eventos_tags %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<style>
+  .pn-top { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:14px; }
+  .pn-dias { display:flex; gap:6px; flex-wrap:wrap; }
+  .pn-dias a { padding:7px 12px; border:1px solid var(--borde); border-radius:999px; background:#fff; text-decoration:none; color:#1f2933; font-size:13px; font-weight:600; }
+  .pn-dias a.actual { background:var(--primario); color:#fff; border-color:var(--primario); }
+  .pn-buscar { font-size:18px; padding:14px 16px; border:2px solid var(--borde); border-radius:14px; width:100%; }
+  .pn-buscar:focus { outline:none; border-color:var(--primario); }
+  .pn-res { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .pn-fila { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--borde); border-radius:12px; padding:10px 14px; }
+  .pn-fila.presente { border-color:#abe0bf; background:#f3fbf6; }
+  .pn-fila .info { flex:1; min-width:0; } .pn-fila .info b { display:block; font-size:15px; }
+  .pn-fila .info span { color:var(--tenue); font-size:12px; }
+  .pn-aviso { padding:10px 14px; border-radius:10px; margin:10px 0; font-weight:600; }
+  .pn-aviso.ok { background:#e7f6ec; color:var(--ok); } .pn-aviso.error { background:#fdecea; color:var(--peligro); }
+  .pn-ultimos { list-style:none; padding:0; margin:6px 0 0; font-size:13px; } .pn-ultimos li { padding:5px 0; border-bottom:1px solid #eef0f3; display:flex; justify-content:space-between; }
+</style>
+<div class="as">
+  {% include 'presbiterio/eventos/_cabecera_evento.html' with tab='panel' %}
+  {% if not dia %}<div class="as-card as-vacio">El evento no tiene días programados.</div>{% else %}
+  <div class="pn-top">
+    <div><div class="as-meta" style="margin-bottom:4px">Día del check-in</div>
+      <div class="pn-dias">{% for d in dias %}<a href="?dia={{ d.id }}" class="{% if d.id == dia.id %}actual{% endif %}">{{ d.fecha|dia_corto }}</a>{% endfor %}</div></div>
+    {% if not es_hoy %}<span class="as-chip aviso">Está registrando asistencia de un día que no es hoy</span>{% endif %}
+  </div>
+  <div class="ev-grid2">
+    <div>
+      <input id="buscar" class="pn-buscar" type="search" placeholder="Buscar inscrito por nombre o identificación…" autofocus autocomplete="off">
+      <div id="aviso"></div>
+      <div id="resultados" class="pn-res"></div>
+      <div class="as-card" style="margin-top:16px">
+        <h3 style="margin:0 0 8px">Inscribir en el momento</h3>
+        <form id="form-nuevo" class="as-form" autocomplete="off">
+          <div class="as-campos">
+            <div class="as-campo"><label for="n-ident">Identificación</label><input id="n-ident" name="identificacion" required></div>
+            <div class="as-campo check" style="align-self:end"><input type="checkbox" id="n-checkin" checked> <label for="n-checkin">Registrar también su asistencia</label></div>
+          </div>
+          <div id="n-particular" hidden><p class="as-meta">No es miembro de la organización: complete sus datos{% if not evento.general.publico %} (el evento es privado: no se podrá inscribir){% endif %}.</p>
+            <div class="as-campos">{% for campo in form_particular %}<div class="as-campo"><label for="n-{{ campo.name }}">{{ campo.label }}</label>
+              <input id="n-{{ campo.name }}" name="{{ campo.name }}" {% if campo.field.required %}data-req{% endif %}><span class="error" data-error="{{ campo.name }}"></span></div>{% endfor %}</div></div>
+          <div class="as-pie"><button class="as-btn primario" type="submit">Inscribir</button></div>
+        </form>
+      </div>
+    </div>
+    <div class="as-card">
+      <div class="ev-cifras" style="grid-template-columns:1fr 1fr; margin-top:0">
+        <div class="ok"><b id="v-asistentes">{{ vivo.asistentes }}</b><span>presentes · {{ dia.fecha|date:"d/m" }}</span></div>
+        <div><b id="v-inscritos">{{ vivo.inscritos }}</b><span>inscritos{% if vivo.capacidad %} de {{ vivo.capacidad }}{% endif %}</span></div>
+      </div>
+      <div class="ev-barra ok" style="height:12px"><span id="v-barra" style="width:{{ vivo.porcentaje }}%"></span></div>
+      <h3 style="margin:14px 0 4px; font-size:14px">Últimos registros</h3>
+      <ul class="pn-ultimos" id="v-ultimos">{% for u in vivo.ultimos %}<li><span>{{ u.nombre }}</span><span class="as-meta">{{ u.hora }}</span></li>{% empty %}<li class="as-meta">Nadie todavía.</li>{% endfor %}</ul>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% csrf_token %}
+{% if dia %}<script>
+(function () {
+  const DIA = {{ dia.id }}, URL_BUSCAR = "{% url 'evento_panel_buscar' evento.id %}", URL_CHECKIN = "{% url 'evento_checkin' evento.id %}",
+        URL_INSCRIBIR = "{% url 'evento_inscribir_panel' evento.id %}";
+  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  function aviso(texto, tipo) { $("aviso").innerHTML = texto ? `<div class="pn-aviso ${tipo}">${esc(texto)}</div>` : ""; }
+  function vivo(v) {
+    if (!v) return;
+    $("v-asistentes").textContent = v.asistentes; $("v-inscritos").textContent = v.inscritos; $("v-barra").style.width = v.porcentaje + "%";
+    $("v-ultimos").innerHTML = v.ultimos.length ? v.ultimos.map((u) => `<li><span>${esc(u.nombre)}</span><span class="as-meta">${esc(u.hora)}</span></li>`).join("")
+                                              : '<li class="as-meta">Nadie todavía.</li>';
+  }
+  async function enviar(url, datos) {
+    const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": csrf}, body: JSON.stringify(datos)});
+    return r.json();
+  }
+  let temporizador;
+  async function buscar() {
+    const q = $("buscar").value.trim();
+    if (!q) { $("resultados").innerHTML = ""; return; }
+    const r = await (await fetch(`${URL_BUSCAR}?dia=${DIA}&q=${encodeURIComponent(q)}`)).json();
+    vivo(r.vivo);
+    $("resultados").innerHTML = r.resultados.length ? r.resultados.map((p) => `
+      <div class="pn-fila ${p.presente ? "presente" : ""}">
+        <div class="info"><b>${esc(p.nombre)}</b><span>${esc(p.identificacion)} · ${esc(p.tipo)} · ${p.asistidos} día(s) asistidos</span></div>
+        ${p.presente ? `<span class="as-chip abierta">✔ Presente</span><button class="as-btn claro" data-quitar="${p.id}">Quitar</button>`
+                     : `<button class="as-btn primario" data-checkin="${p.id}">Registrar asistencia</button>`}
+      </div>`).join("") : `<div class="as-vacio">Nadie inscrito coincide con «${esc(q)}». Puede inscribirlo abajo.</div>`;
+  }
+  $("buscar").addEventListener("input", () => { clearTimeout(temporizador); temporizador = setTimeout(buscar, 250); });
+  $("resultados").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    b.disabled = true;
+    const r = await enviar(URL_CHECKIN, {dia: DIA, inscripcion: b.dataset.checkin || b.dataset.quitar, quitar: !!b.dataset.quitar});
+    aviso(r.message, r.status === "ok" ? "ok" : "error"); vivo(r.vivo); buscar();
+    if (r.status === "ok" && b.dataset.checkin) { $("buscar").select(); }
+  });
+  $("form-nuevo").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const datos = {dia: DIA, checkin: $("n-checkin").checked, identificacion: $("n-ident").value};
+    if (!$("n-particular").hidden) document.querySelectorAll("#n-particular input").forEach((i) => datos[i.name] = i.value);
+    document.querySelectorAll("[data-error]").forEach((e) => e.textContent = "");
+    const r = await enviar(URL_INSCRIBIR, datos);
+    if (r.status === "particular") {
+      $("n-particular").hidden = false;
+      Object.entries(r.errores || {}).forEach(([k, v]) => { if (datos.nombre !== undefined) { const e = document.querySelector(`[data-error=${k}]`); if (e) e.textContent = v; } });
+      aviso(r.message, "error"); $("n-nombre").focus(); return;
+    }
+    aviso(r.message, r.status === "ok" ? "ok" : "error"); vivo(r.vivo);
+    if (r.status === "ok") { ev.target.reset(); $("n-checkin").checked = true; $("n-particular").hidden = true; }
+  });
+  setInterval(async () => { const r = await (await fetch(`${URL_BUSCAR}?dia=${DIA}`)).json(); vivo(r.vivo); }, 8000);
+})();
+</script>{% endif %}
+{% endblock content %}

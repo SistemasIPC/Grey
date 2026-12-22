@@ -1,0 +1,13 @@
+{# checks: [(sección, [(clave, nombre, marcada)])] · campo: nombre del campo del formulario #}
+<div class="ac-grupos">
+  {% for seccion, mods in checks %}
+    <div class="ac-grupo">
+      <h3>{{ seccion }} <button type="button" onclick="this.closest('.ac-grupo').querySelectorAll('input').forEach(i => i.checked = !this.dataset.on); this.dataset.on = this.dataset.on ? '' : '1'; this.textContent = this.dataset.on ? 'Ninguno' : 'Todos'">Todos</button></h3>
+      {% for clave, nombre, marcada in mods %}
+        <label class="ac-check"><input type="checkbox" name="{{ campo }}" value="{{ clave }}" {% if marcada %}checked{% endif %}> {{ nombre }}</label>
+      {% endfor %}
+    </div>
+  {% empty %}
+    <p class="ac-nota">La organización no tiene módulos habilitados.</p>
+  {% endfor %}
+</div>

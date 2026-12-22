@@ -1,0 +1,85 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/organizaciones/_estilos.html' %}
+<div class="as">
+  {% include 'presbiterio/organizaciones/_barra.html' %}
+  <div class="as-cab">
+    <div>
+      {% if ruta %}<div class="og-ruta">{% for r in ruta %}<a href="{% url 'organizacion' r.id %}">{{ r.nombre }}</a> › {% endfor %}</div>{% endif %}
+      <h1>{{ org.nombre }}</h1>
+      <div class="sub"><span class="og-tipo {{ org.tipo }}">{{ org.get_tipo_display }}</span> · código <span class="og-codigo">{{ org.codigo }}</span>
+        · {% if org.activo %}<span class="as-chip abierta">Activa</span>{% else %}<span class="as-chip cerrada">Inactiva</span>{% endif %}</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <a class="as-btn claro" href="{% url 'organizacion_editar' org.id %}">✎ Editar</a>
+      <a class="as-btn claro" href="{% url 'organizacion_modulos' org.id %}">🧩 Módulos</a>
+      {% if org.activo %}<form method="POST" action="{% url 'seleccionar_organizacion' %}">{% csrf_token %}
+        <input type="hidden" name="organizacion" value="{{ org.id }}">
+        <button class="as-btn primario" type="submit">Trabajar en esta organización</button></form>{% endif %}
+      <form method="POST" action="{% url 'organizacion_activar' org.id %}">{% csrf_token %}
+        <button class="as-btn claro" type="submit">{% if org.activo %}Desactivar{% else %}Activar{% endif %}</button></form>
+      {% if org.tipo != 'P' %}<a class="as-btn primario" href="{% url 'organizacion_crear' %}?tipo={% if org.tipo == 'G' %}S{% else %}P{% endif %}&padre={{ org.id }}">+ Nuevo {% if org.tipo == 'G' %}sínodo{% else %}presbiterio{% endif %}</a>{% endif %}
+    </div>
+  </div>
+
+  <div class="og-grid" style="margin-bottom:14px">
+    {% if org.tipo == 'P' %}
+      <div class="og-dato"><small>Miembros</small><b>{{ uso.miembros }}</b></div>
+      <div class="og-dato"><small>Asambleas</small><b>{{ uso.asambleas }}</b></div>
+      <div class="og-dato"><small>Órganos</small><b>{{ uso.organos }}</b></div>
+      <div class="og-dato"><small>Iglesias</small><b>{{ uso.iglesias }}</b></div>
+    {% else %}
+      <div class="og-dato"><small>{% if org.tipo == 'G' %}Sínodos{% else %}Presbiterios{% endif %}</small><b>{{ uso.dependencias }}</b></div>
+    {% endif %}
+    <div class="og-dato"><small>Usuarios</small><b>{{ uso.usuarios }}</b></div>
+  </div>
+
+  <div class="og-dos">
+    <div class="as-card">
+      <h2 style="margin:0; font-size:16px">Datos</h2>
+      <dl class="og-ficha">
+        <dt>Organización padre</dt><dd>{% if org.organizacion_padre %}<a href="{% url 'organizacion' org.organizacion_padre.id %}">{{ org.organizacion_padre.nombre }}</a>{% else %}—{% endif %}</dd>
+        <dt>Descripción</dt><dd>{{ org.descripcion|default:"—"|linebreaksbr }}</dd>
+        <dt>Dirección</dt><dd>{{ org.direccion|default:"—"|linebreaksbr }}</dd>
+        <dt>Teléfono</dt><dd>{{ org.telefono|default:"—" }}</dd>
+        <dt>Correo</dt><dd>{% if org.correo %}<a href="mailto:{{ org.correo }}">{{ org.correo }}</a>{% else %}—{% endif %}</dd>
+        <dt>Creada</dt><dd>{{ org.creado|date:"d/m/Y H:i" }}</dd>
+        <dt>Token</dt><dd><span class="og-codigo" style="font-size:11px">{{ org.token }}</span></dd>
+      </dl>
+    </div>
+
+    <div class="as-card" id="carpetas">
+      <h2 style="margin:0; font-size:16px">Carpetas y plantilla</h2>
+      {% if carpetas.completas %}<p class="as-chip abierta" style="font-size:12px">Completas</p>
+      {% else %}<p class="as-chip aviso" style="font-size:12px">Falta{{ carpetas.faltan|pluralize:"n" }} {{ carpetas.faltan }}</p>{% endif %}
+      <ul class="og-carpetas">
+        {% for c in carpetas.carpetas %}<li><span class="{{ c.existe|yesno:'si,no' }}">{{ c.existe|yesno:"✓,✗" }}</span>{{ c.ruta }}</li>{% endfor %}
+      </ul>
+      {% if not carpetas.completas %}
+        <form method="POST" action="{% url 'organizacion_carpetas' org.id %}">{% csrf_token %}
+          <button class="as-btn primario" type="submit" {% if not carpetas.plantilla_general %}disabled{% endif %}>Crear carpetas faltantes</button></form>
+        {% if not carpetas.plantilla_general %}<p class="ayuda" style="color:#b42318">No existe base/templates/plantillas/plantilla_general.</p>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  {% if org.tipo != 'P' %}
+    <div class="as-card" style="margin-top:14px">
+      <h2 style="margin:0 0 8px; font-size:16px">{% if org.tipo == 'G' %}Sínodos{% else %}Presbiterios{% endif %}</h2>
+      {% for d in dependencias %}
+        <div style="padding:6px 0; border-bottom:1px solid #eef0f3"><a href="{% url 'organizacion' d.id %}">{{ d.nombre }}</a>
+          <span class="og-codigo" style="font-size:11px">{{ d.codigo }}</span>{% if not d.activo %} <span class="as-chip cerrada">Inactiva</span>{% endif %}</div>
+      {% empty %}<p style="color:#66707c">No tiene organizaciones dependientes.</p>{% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="as-card" id="usuarios" style="margin-top:14px">
+    <h2 style="margin:0 0 4px; font-size:16px">Usuarios</h2>
+    <p class="og-ayuda">La organización tiene un solo superusuario a la vez. Al nombrar a otro, el anterior deja de serlo;
+      un usuario inactivo no puede ser superusuario.</p>
+    {% include 'presbiterio/organizaciones/_usuarios.html' with modo="sistema" %}
+  </div>
+
+  <p style="margin-top:18px"><a class="as-btn claro" style="color:#b42318" href="{% url 'organizacion_eliminar' org.id %}">🗑 Eliminar organización</a></p>
+</div>
+{% endblock content %}

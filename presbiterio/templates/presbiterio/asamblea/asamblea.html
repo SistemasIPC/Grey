@@ -1,31 +1,123 @@
 {% extends 'presbiterio/principal.html' %}
 
 {% block content %}
+<style>
+  .fa { --borde:#e3e7ee; --tenue:#66707c; --primario:#1d4ed8; --ok:#067647; --aviso:#8a5a00; --peligro:#b42318;
+        color:#1f2933; font-size:14px; max-width:1100px; margin:0 auto; }
+  .fa * { box-sizing:border-box; }
+  .fa-barra { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:8px 0; font-size:13px; }
+  .fa-barra form { margin:0; }
+  .fa-barra button { border:1px solid var(--borde); background:#fff; border-radius:8px; padding:5px 12px; font:inherit; cursor:pointer; }
+  .fa-hero { border-radius:18px; padding:22px 24px; color:#fff; margin-bottom:14px;
+             background:linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #2563eb 100%); }
+  .fa-hero.cerrada { background:linear-gradient(135deg, #334155 0%, #475569 100%); }
+  .fa-hero .eyebrow { font-size:12px; text-transform:uppercase; letter-spacing:.08em; opacity:.8; }
+  .fa-hero h1 { margin:4px 0 8px; font-size:26px; color:#fff; }
+  .fa-hero p { margin:0 0 10px; opacity:.9; max-width:760px; white-space:pre-line; }
+  .fa-pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .fa-pill { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.25); border-radius:999px; padding:3px 11px; font-size:12px; }
+  .fa-hero .cta { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .fa-btn { display:inline-block; border-radius:10px; padding:9px 16px; font-weight:600; text-decoration:none; }
+  .fa-btn.blanco { background:#fff; color:var(--primario); }
+  .fa-btn.borde { border:1px solid rgba(255,255,255,.5); color:#fff; }
+  .fa-kpis { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+  .fa-kpi { background:#fff; border:1px solid var(--borde); border-radius:14px; padding:12px 14px; }
+  .fa-kpi .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--tenue); }
+  .fa-kpi .val { font-size:22px; font-weight:700; margin-top:4px; }
+  .fa-kpi .sub { font-size:12px; color:var(--tenue); }
+  .fa h2 { font-size:15px; margin:18px 2px 10px; color:#334155; }
+  .fa-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:12px; }
+  .fa-mod { display:flex; gap:12px; align-items:flex-start; background:#fff; border:1px solid var(--borde); border-radius:14px;
+            padding:14px 16px; text-decoration:none; color:inherit; transition:border-color .15s, box-shadow .15s, transform .15s; }
+  .fa-mod:hover { border-color:var(--primario); box-shadow:0 6px 18px rgba(29,78,216,.10); transform:translateY(-1px); }
+  .fa-mod .ico { width:40px; height:40px; flex:none; border-radius:12px; background:#eef3ff; display:flex; align-items:center; justify-content:center; font-size:20px; }
+  .fa-mod b { display:block; font-size:15px; margin-bottom:2px; }
+  .fa-mod span { font-size:12px; color:var(--tenue); }
+  .fa-chip { display:inline-block; font-size:11px; font-weight:600; padding:1px 8px; border-radius:999px; margin-top:6px; }
+  .fa-chip.ok { background:#e7f6ec; color:var(--ok); } .fa-chip.aviso { background:#fff7e6; color:var(--aviso); }
+  .fa-aviso { padding:10px 14px; border-radius:10px; background:#f1f5f9; border:1px solid var(--borde); color:#334155; margin-bottom:14px; }
+  @media (max-width: 900px) { .fa-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+</style>
 
-
-
-
-
-<div class="barra-superior">
+<div class="fa">
+  <div class="fa-barra">
+    <a href="{% url 'asambleas' %}">&#x1F860; Asambleas</a>
     {% if request.user.is_authenticated %}
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">logout</button>
-            </form>
-        {% else %}
-             <a href="{% url 'login' %}">Ingresar </a>
-        {% endif %}
+      <form method="post" action="{% url 'logout_presbiterio' %}">{% csrf_token %}
+        <span style="color:#66707c">{{ request.user.get_full_name|default:request.user.username }}</span>
+        <button type="submit">Cerrar sesión</button></form>
+    {% else %}<a href="{% url 'login_presbiterio' %}">Ingresar</a>{% endif %}
+  </div>
 
-    <a href="{% url 'asambleas'  %}">Volver </a>
+  <!-- ====== ENCABEZADO ====== -->
+  <div class="fa-hero {% if cerrada %}cerrada{% endif %}">
+    <div class="eyebrow">Asamblea N.º {{ asamblea.numero }}</div>
+    <h1>{{ asamblea.titulo }}</h1>
+    {% if asamblea.descripcion %}<p>{{ asamblea.descripcion }}</p>{% endif %}
+    <div class="fa-pills">
+      <span class="fa-pill">● {{ asamblea.id_estado|default:"Sin estado" }}</span>
+      <span class="fa-pill">{% if asamblea.id_tipo %}Asamblea {{ asamblea.id_tipo|lower }}{% else %}Sin tipo{% endif %}</span>
+      <span class="fa-pill">📅 {{ asamblea.fecha_inicio|date:"d/m/Y" }}{% if asamblea.fecha_fin != asamblea.fecha_inicio %} – {{ asamblea.fecha_fin|date:"d/m/Y" }}{% endif %}</span>
+      <span class="fa-pill">🕘 {{ asamblea.hora_inicio|time:"H:i" }} – {{ asamblea.hora_fin|time:"H:i" }}</span>
+      {% if asamblea.id_modalidad %}<span class="fa-pill">{{ asamblea.id_modalidad }}</span>{% endif %}
+      {% if sesion_activa %}<span class="fa-pill">▶ {{ sesion_activa }} · {{ sesion_activa.get_estado_display }}</span>{% endif %}
+    </div>
+    <div class="cta">
+      {% if en_tablero %}<a class="fa-btn blanco" href="{% url 'tablero_asamblea' %}?asamblea={{ asamblea.id }}">Abrir tablero</a>{% endif %}
+      {% if not cerrada %}<a class="fa-btn borde" href="{% url 'editar-asamblea' asamblea.id %}">Editar datos</a>{% endif %}
+      <a class="fa-btn borde" href="{% url 'documentos_asamblea' asamblea.id %}">Acta y soportes</a>
+    </div>
+  </div>
+
+  {% if cerrada %}<div class="fa-aviso">Esta asamblea está cerrada: sus módulos quedan en modo consulta. Su historial completo está en los reportes.</div>{% endif %}
+
+  <!-- ====== INDICADORES ====== -->
+  <div class="fa-kpis">
+    <div class="fa-kpi"><div class="lbl">Sesiones</div><div class="val">{{ num_sesiones }}</div><div class="sub">{{ sesiones_realizadas }} realizada{{ sesiones_realizadas|pluralize }}</div></div>
+    <div class="fa-kpi"><div class="lbl">Asistentes</div><div class="val">{{ num_asistentes }}</div><div class="sub">registrados</div></div>
+    <div class="fa-kpi"><div class="lbl">Mociones</div><div class="val">{{ num_mociones }}</div><div class="sub">{{ mociones_votadas }} votada{{ mociones_votadas|pluralize }}</div></div>
+    <div class="fa-kpi"><div class="lbl">Informes</div><div class="val">{{ num_informes }}</div><div class="sub">recibidos</div></div>
+    <div class="fa-kpi"><div class="lbl">Acta</div><div class="val" style="font-size:16px; color:{% if acta %}#067647{% else %}#8a5a00{% endif %}">{% if acta %}Cargada{% else %}Pendiente{% endif %}</div>
+      <div class="sub">{{ num_soportes }} soporte{{ num_soportes|pluralize }}</div></div>
+  </div>
+
+  <!-- ====== MÓDULOS ====== -->
+  <h2>Gestión de la asamblea</h2>
+  <div class="fa-grid">
+    <a class="fa-mod" href="{% url 'asistentes' asamblea.id %}"><div class="ico">👥</div>
+      <div><b>Asistentes</b><span>Registro de asistentes, tipo y estado.</span></div></a>
+    <a class="fa-mod" href="{% url 'sesiones' asamblea.id %}"><div class="ico">🗓️</div>
+      <div><b>Sesiones</b><span>Programación de las sesiones y su registro.</span></div></a>
+    <a class="fa-mod" href="{% url 'mociones' asamblea.id %}"><div class="ico">📝</div>
+      <div><b>Mociones</b><span>Tablero de mociones principales y derivadas.</span></div></a>
+    <a class="fa-mod" href="{% url 'informes_asamblea' asamblea.id %}"><div class="ico">📑</div>
+      <div><b>Informes</b><span>Informes de órganos y miembros.</span></div></a>
+    {% if not cerrada %}
+    <a class="fa-mod" href="{% url 'postulacion_configurar' asamblea.id %}"><div class="ico">🗳️</div>
+      <div><b>Postulaciones</b><span>Configurar y hacer postulaciones.</span>
+        {% if num_postulaciones %}<br><span class="fa-chip ok">{{ num_postulaciones }} configurada{{ num_postulaciones|pluralize }}</span>{% endif %}</div></a>
+    {% endif %}
+    <a class="fa-mod" href="{% url 'asamblea_inscripciones' asamblea.id %}"><div class="ico">🔗</div>
+      <div><b>Inscripción por enlace</b><span>Enlace público, días de asistencia y observaciones.</span><br>
+        {% if inscripcion_abierta %}<span class="fa-chip ok">Abierta</span>{% else %}<span class="fa-chip aviso">Solo en estado Programada</span>{% endif %}
+        {% if num_inscritos %}<span class="fa-chip ok">{{ num_inscritos }} inscrito{{ num_inscritos|pluralize }}</span>{% endif %}</div></a>
+    <a class="fa-mod" href="{% url 'documentos_asamblea' asamblea.id %}"><div class="ico">📂</div>
+      <div><b>Acta y soportes</b><span>Archivo del acta y documentos de soporte.</span><br>
+        {% if acta %}<span class="fa-chip ok">Acta cargada</span>{% else %}<span class="fa-chip aviso">Sin acta</span>{% endif %}</div></a>
+  </div>
+
+  <h2>Conducción y votación</h2>
+  <div class="fa-grid">
+    {% if en_tablero %}
+    <a class="fa-mod" href="{% url 'tablero_asamblea' %}?asamblea={{ asamblea.id }}"><div class="ico">📊</div>
+      <div><b>Tablero</b><span>Sesión, quórum, actividades y votación en vivo.</span></div></a>
+    {% endif %}
+    <a class="fa-mod" href="{% url 'votacion' %}"><div class="ico">✅</div>
+      <div><b>Votación</b><span>Módulo de votación.</span></div></a>
+    <a class="fa-mod" href="{% url 'reporte_asamblea_asistentes' asamblea.id %}"><div class="ico">📈</div>
+      <div><b>Historial de asistencia</b><span>Sesiones y votaciones de cada asistente.</span></div></a>
+    <a class="fa-mod" href="{% url 'reporte_postulaciones' %}?asamblea={{ asamblea.id }}"><div class="ico">🏅</div>
+      <div><b>Postulados y elegidos</b><span>Resultado de las postulaciones de esta asamblea.</span></div></a>
+  </div>
 </div>
-        <div>
-        <h1> Asamblea: {{asamblea}}</h1>
-        </div>
-
-  <div class="titulo-tarea">
-        <div>   <a href="{% url 'asistentes' asamblea.id %}">Asistentes </a>  </div>
-        <div>   <a href="{% url 'mociones' asamblea.id %}">Mociones </a></div>
-        <div>   <a href="{% url 'asistentes' asamblea.id %}">Votacion </a></div>
-
-      </div>
 {% endblock content %}

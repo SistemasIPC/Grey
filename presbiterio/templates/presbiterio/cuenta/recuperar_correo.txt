@@ -1,0 +1,10 @@
+{% autoescape off %}Hola {{ user.get_full_name|default:user.username }},
+
+Recibimos una solicitud para cambiar la contraseña de su usuario «{{ user.username }}» en La Grey.
+
+Para crear una nueva contraseña, abra este enlace (sirve una sola vez):
+
+{{ protocol }}://{{ domain }}{% url 'recuperar_contrasena_confirmar' uidb64=uid token=token %}
+
+Si usted no lo solicitó, ignore este correo: su contraseña actual sigue igual.
+{% endautoescape %}

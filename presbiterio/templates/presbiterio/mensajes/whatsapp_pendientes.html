@@ -1,0 +1,59 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/mensajes/_estilos.html' %}
+<style>
+  .wa-fila { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--borde); border-radius:12px; padding:10px 14px; margin-bottom:8px; }
+  .wa-fila.E { background:#f3fbf6; border-color:#abe0bf; }
+  .wa-fila .info { flex:1; min-width:0; } .wa-fila .info b { display:block; }
+  .wa-btn { background:#25d366; color:#fff !important; border:0; border-radius:10px; padding:8px 14px; font-weight:700; text-decoration:none; white-space:nowrap; }
+  .wa-btn:hover { background:#1eb257; }
+</style>
+<div class="as" style="max-width:960px">
+  <div class="as-barra"><a href="{% url 'mensajes_historial' %}">&#x1F860; Historial de mensajes</a></div>
+  <div class="as-cab"><div><h1>💬 WhatsApp por enviar</h1>
+    <div class="sub">{{ total }} pendiente{{ total|pluralize }}, incluidos los avisos automáticos de inscripción a eventos y asambleas.</div></div></div>
+  <div class="as-card" style="margin-bottom:12px">
+    <p style="margin:0">Pulse <b>Abrir WhatsApp</b>: se abre la conversación con el mensaje ya escrito; envíelo y márquelo <b>Enviado</b>.</p>
+    <nav class="ev-nav" style="margin:8px 0 0; border:0"><a href="?" class="{% if not f.tipo %}actual{% endif %}">Todos</a>
+      <a href="?tipo=auto" class="{% if f.tipo == 'auto' %}actual{% endif %}">Avisos de inscripción</a>
+      <a href="?tipo=manual" class="{% if f.tipo == 'manual' %}actual{% endif %}">Mensajes enviados por usuarios</a></nav>
+  </div>
+  {% csrf_token %}
+  {% for x in filas %}{% with d=x.d m=x.m %}
+    <div class="wa-fila {{ d.estado_whatsapp }}" data-id="{{ d.id }}" data-url="{% url 'mensaje_whatsapp_marcar' m.id %}">
+      <div class="info"><b>{{ d.nombre_completo }}</b>
+        <span class="as-meta">{% if d.celular %}{{ d.celular }} · {% endif %}<span class="estado">{{ d.get_estado_whatsapp_display }}</span> ·
+          {% if m.automatico %}<span class="as-chip">Aviso de inscripción</span> {% endif %}
+          {% if m.evento %}Evento {{ m.evento.codigo }} · {{ m.evento.nombre }}{% elif m.asamblea %}Asamblea N.º {{ m.asamblea.numero }}{% else %}<a href="{% url 'mensaje_detalle' m.id %}">{{ m.asunto|default:m.cuerpo|truncatechars:40 }}</a>{% endif %}
+          · {{ m.creado|date:"d/m H:i" }}</span></div>
+      {% if x.enlace %}
+        <a class="wa-btn" href="{{ x.enlace }}" target="_blank" rel="noopener" data-abrir>Abrir WhatsApp</a>
+        <button type="button" class="as-btn claro" data-enviado>✔ Enviado</button>
+        <button type="button" class="as-btn claro" data-deshacer hidden>Deshacer</button>
+      {% else %}<span class="mj-estado S">Sin celular válido</span>{% endif %}
+    </div>
+  {% endwith %}{% empty %}<div class="as-card as-vacio">✔ No hay WhatsApp por enviar.</div>{% endfor %}
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+<script>
+(function () {
+  const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  async function marcar(fila, estado) {
+    const r = await (await fetch(fila.dataset.url, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+                                       body: JSON.stringify({destinatario: fila.dataset.id, estado})})).json();
+    if (r.status !== "ok") return;
+    fila.querySelector(".estado").textContent = r.estado;
+    fila.className = "wa-fila " + r.codigo;
+    fila.querySelector("[data-enviado]").hidden = r.codigo === "E";
+    fila.querySelector("[data-deshacer]").hidden = r.codigo !== "E";
+
+  }
+  document.addEventListener("click", (ev) => {
+    const fila = ev.target.closest(".wa-fila"); if (!fila) return;
+    if (ev.target.closest("[data-abrir]")) marcar(fila, "abierto");
+    if (ev.target.closest("[data-enviado]")) marcar(fila, "enviado");
+    if (ev.target.closest("[data-deshacer]")) marcar(fila, "pendiente");
+  });
+})();
+</script>
+{% endblock content %}

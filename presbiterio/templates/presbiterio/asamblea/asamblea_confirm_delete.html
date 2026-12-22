@@ -1,16 +1,34 @@
 {% extends 'presbiterio/principal.html' %}
 
 {% block content %}
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<div class="as" style="max-width:620px">
+  <div class="as-barra"><a href="{% url 'asambleas' %}">&#x1F860; Volver</a></div>
 
-<div class="barra-superior">
-    <a href="{% url 'asambleas' %}">&#x1F860; Volver</a>
-</div>
-
-<div class="cuerpo-tarjeta">
-    <form method="POST">
+  <form method="POST" class="as-card" style="margin-top:20px">
     {% csrf_token %}
-    <p>Vas a eliminar esta asamblea: "{{asamblea}}"</p>
-    <input class='boton' type="submit" value="Eliminar">
-</form>
+    <div style="font-size:34px">🗑</div>
+    <h1 style="font-size:22px; margin:6px 0 4px">Eliminar asamblea</h1>
+    <p>Va a eliminar la asamblea <b>N.º {{ asamblea.numero }} · {{ asamblea.titulo }}</b>
+      <span style="color:#66707c">({{ asamblea.fecha_inicio|date:"d/m/Y" }})</span>.</p>
+
+    {% if borrara %}
+      <div class="as-alerta"><b>También se eliminará todo lo registrado en ella:</b>
+        <ul>{% for b in borrara %}<li>{{ b }}</li>{% endfor %}</ul></div>
+    {% else %}
+      <p style="color:#66707c">La asamblea no tiene sesiones, asistentes, mociones ni documentos registrados.</p>
+    {% endif %}
+
+    <label style="display:flex; gap:8px; align-items:center; margin:12px 0">
+      <input type="checkbox" id="confirmo" style="width:18px; height:18px"> Entiendo que esta acción no se puede deshacer.</label>
+
+    <div class="as-pie">
+      <a class="as-btn claro" href="{% url 'asambleas' %}">Cancelar</a>
+      <button class="as-btn peligro" type="submit" id="eliminar" disabled>Eliminar asamblea</button>
+    </div>
+  </form>
 </div>
+<script>
+  document.getElementById("confirmo").addEventListener("change", e => document.getElementById("eliminar").disabled = !e.target.checked);
+</script>
 {% endblock content %}

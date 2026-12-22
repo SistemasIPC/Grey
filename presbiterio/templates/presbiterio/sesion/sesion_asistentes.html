@@ -1,0 +1,92 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<style>
+  .sa { max-width:1000px; margin:0 auto; color:#1f2933; font-size:14px; }
+  .sa-cab { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin:12px 0; }
+  .sa-cab h1 { margin:0; font-size:22px; }
+  .sa-nav a { margin-left:10px; }
+  .sa-chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 14px; }
+  .sa-chip { padding:3px 10px; border-radius:999px; background:#f5f7fa; border:1px solid #d9dde3; font-size:12px; }
+  .sa-chip.ok { background:#e7f6ec; border-color:#abe0bf; color:#067647; font-weight:600; }
+  .sa-chip.no { background:#fdecea; border-color:#f6c9c3; color:#b42318; font-weight:600; }
+  .sa-chip.pend { background:#fff7e6; border-color:#f5d79e; color:#8a5a00; font-weight:600; }
+  .sa-tabla { width:100%; border-collapse:collapse; background:#fff; border:1px solid #d9dde3; border-radius:12px; overflow:hidden; margin-bottom:18px; }
+  .sa-tabla th, .sa-tabla td { padding:8px 12px; border-bottom:1px solid #eef0f3; text-align:left; }
+  .sa-tabla th { background:#f5f7fa; font-size:12px; text-transform:uppercase; color:#66707c; }
+  .sa-grupo td { background:#f1f5f9; font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.03em; color:#334155; }
+  .sa-sub { font-size:12px; color:#66707c; }
+  .sa-vacio { padding:20px; text-align:center; color:#66707c; }
+</style>
+
+<div class="sa">
+  <div class="barra-superior">
+      <a href="{% url 'sesiones' asamblea.id %}">&#x1F860; Sesiones de {{ asamblea.titulo }}</a>
+  </div>
+
+  <div class="sa-cab">
+    <h1>Asistentes · {{ sesion }}</h1>
+    <div class="sa-nav">
+      {% if anterior %}<a href="{% url 'asistentes_sesion' anterior.id %}">&larr; Sesión {{ anterior.numero }}</a>{% endif %}
+      {% if siguiente %}<a href="{% url 'asistentes_sesion' siguiente.id %}">Sesión {{ siguiente.numero }} &rarr;</a>{% endif %}
+    </div>
+  </div>
+
+  <div class="sa-chips">
+    <span class="sa-chip">Estado: {{ sesion.get_estado_display }}</span>
+    {% if sesion.hora_inicio %}<span class="sa-chip">Inicio: {{ sesion.hora_inicio|date:"d/m/Y H:i" }}</span>{% endif %}
+    {% if sesion.hora_cierre %}<span class="sa-chip">Cierre: {{ sesion.hora_cierre|date:"d/m/Y H:i" }}</span>{% endif %}
+    {% if ultima %}
+      <span class="sa-chip {% if ultima.aprobado %}ok{% else %}no{% endif %}">
+        {% if ultima.aprobado %}✓ {% if sesion.es_activa %}Hay{% else %}Hubo{% endif %} quórum{% else %}✗ Sin quórum{% endif %}:
+        {{ ultima.presentes }} de {{ ultima.total_activos }} (mínimo {{ ultima.requeridos }})
+      </span>
+    {% else %}
+      <span class="sa-chip pend">Quórum sin verificar</span>
+    {% endif %}
+  </div>
+
+  <h3>{{ total }} asistente{{ total|pluralize }} en la sesión</h3>
+  <table class="sa-tabla">
+    <thead><tr><th>#</th><th>Asistente</th><th>Identificación</th><th>Tipo de asistencia</th><th>Estado en la asamblea</th><th>Asociado desde</th></tr></thead>
+    <tbody>
+    {% for tipo, lista in grupos %}
+      <tr class="sa-grupo"><td colspan="6">{{ tipo }} · {{ lista|length }}</td></tr>
+      {% for a in lista %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td>{{ a.id_miembro.apellido }}, {{ a.id_miembro.nombre }}</td>
+          <td>{{ a.id_miembro.identificacion }}</td>
+          <td>{{ a.id_tipo }}</td>
+          <td>{{ a.id_estado }}</td>
+          <td>{{ a.desde|date:"d/m/Y H:i:s" }}</td>
+        </tr>
+      {% endfor %}
+    {% empty %}
+      <tr><td colspan="6" class="sa-vacio">
+        {% if verificaciones %}La última verificación de quórum no registró asistentes.
+        {% else %}Esta sesión aún no tiene asistentes: se asocian al verificar el quórum desde el tablero.{% endif %}
+      </td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if verificaciones %}
+  <h3>Verificaciones de quórum</h3>
+  <table class="sa-tabla">
+    <thead><tr><th>Hora</th><th>Presentes</th><th>Mínimo</th><th>Resultado</th><th>Registró</th></tr></thead>
+    <tbody>
+    {% for v in verificaciones %}
+      <tr>
+        <td>{{ v.fecha|date:"d/m/Y H:i:s" }}</td>
+        <td>{{ v.presentes }} de {{ v.total_activos }}</td>
+        <td>{{ v.requeridos }}</td>
+        <td>{% if v.aprobado %}✓ Hay quórum{% else %}✗ Sin quórum{% endif %}</td>
+        <td>{{ v.registrada_por.get_full_name|default:v.registrada_por.username|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock content %}

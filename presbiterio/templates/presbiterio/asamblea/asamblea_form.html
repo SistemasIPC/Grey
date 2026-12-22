@@ -1,21 +1,61 @@
 {% extends 'presbiterio/principal.html' %}
 
 {% block content %}
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<div class="as" style="max-width:860px">
+  <div class="as-barra">
+    <a href="{% if object.pk %}{% url 'asamblea' object.pk %}{% else %}{% url 'asambleas' %}{% endif %}">&#x1F860; Volver</a>
+  </div>
+  <div class="as-cab">
+    <div><h1>{% if object.pk %}Editar asamblea{% else %}Nueva asamblea{% endif %}</h1>
+      <div class="sub">{% if object.pk %}N.º {{ object.numero }} · {{ object.titulo }}{% else %}Complete los datos de la asamblea.{% endif %}</div></div>
+  </div>
 
-
-
-
-<div class="barra-superior">
-    <a href="{% url 'asambleas' %}">&#x1F860; Volver</a>
-</div>
-
-<div class="cuerpo-tarjeta">
-    <form method="POST" action="">
+  <form method="POST" action="" class="as-card as-form" novalidate>
     {% csrf_token %}
-    {{form.as_p}}
-    <input class='boton' type="submit" value="enviar">
-</form>
+    {% if form.non_field_errors %}<div class="as-alerta">{{ form.non_field_errors }}</div>{% endif %}
+
+    <fieldset>
+      <legend>Identificación</legend>
+      <div class="as-campos">
+        {% for campo in form %}{% if campo.name == "numero" or campo.name == "id_tipo" or campo.name == "titulo" or campo.name == "descripcion" %}
+          <div class="as-campo {% if campo.name == 'descripcion' %}ancho{% endif %}">{{ campo.label_tag }} {{ campo }}
+            {% for e in campo.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+        {% endif %}{% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Fechas y horario</legend>
+      <div class="as-campos">
+        {% for campo in form %}{% if campo.name == "fecha_inicio" or campo.name == "fecha_fin" or campo.name == "hora_inicio" or campo.name == "hora_fin" %}
+          <div class="as-campo">{{ campo.label_tag }} {{ campo }}
+            {% for e in campo.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+        {% endif %}{% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Estado y modalidad</legend>
+      <div class="as-campos">
+        {% for campo in form %}{% if campo.name == "id_estado" or campo.name == "id_modalidad" %}
+          <div class="as-campo">{{ campo.label_tag }} {{ campo }}
+            {% for e in campo.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+        {% endif %}{% endfor %}
+        <div class="as-campo check ancho">{{ form.finalizada }} {{ form.finalizada.label_tag }}
+          <span class="ayuda">· Para cerrar una asamblea en curso use «Cerrar asamblea» en el tablero.</span></div>
+      </div>
+    </fieldset>
+
+    {% if object.pk %}
+      <p class="ayuda" style="color:#66707c">📂 <a href="{% url 'documentos_asamblea' object.pk %}">Acta y archivos de soporte</a>
+        ({% if object.documentos.all|length %}{{ object.documentos.all|length }} archivo{{ object.documentos.all|length|pluralize }}{% else %}sin archivos{% endif %})</p>
+    {% endif %}
+
+    <div class="as-pie">
+      <a class="as-btn claro" href="{% if object.pk %}{% url 'asamblea' object.pk %}{% else %}{% url 'asambleas' %}{% endif %}">Cancelar</a>
+      <button class="as-btn primario" type="submit">{% if object.pk %}Guardar cambios{% else %}Crear asamblea{% endif %}</button>
+    </div>
+  </form>
 </div>
-
-
 {% endblock content %}

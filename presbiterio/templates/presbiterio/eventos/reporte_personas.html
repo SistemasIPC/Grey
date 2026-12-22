@@ -1,0 +1,24 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as">
+  {% include 'presbiterio/eventos/_nav_reportes.html' with tab='personas' %}
+  {% if detalle is not None %}
+    <div class="as-barra"><a href="?q={{ q|urlencode }}">&#x1F860; Volver a la búsqueda</a></div>
+    <h3>{{ nombre_persona }} · {{ persona }}</h3>
+    {% include 'presbiterio/eventos/_filas_eventos_persona.html' with filas=detalle vacio="Sin eventos." %}
+  {% else %}
+  <form method="get" class="as-filtros">
+    <label class="texto">Buscar persona<input type="search" name="q" value="{{ q }}" placeholder="Nombre, apellido o identificación" autofocus></label>
+    <button class="as-btn primario" type="submit">Buscar</button>
+  </form>
+  <table class="ev-tabla"><thead><tr><th>Persona</th><th>Identificación</th><th class="num">Eventos a los que asistió</th><th class="num">Inscrito en</th><th class="num">Días asistidos</th><th></th></tr></thead><tbody>
+  {% for p in pagina %}<tr><td><b>{{ p.nombre }}</b>{% if p.particular %} <span class="as-chip aviso">Particular</span>{% endif %}</td><td>{{ p.identificacion }}</td>
+    <td class="num"><b>{{ p.asistio }}</b></td><td class="num">{{ p.inscrito }}</td><td class="num">{{ p.dias }}</td>
+    <td><a class="as-btn claro" href="?q={{ q|urlencode }}&persona={{ p.identificacion|urlencode }}">Ver eventos</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="as-vacio">{% if q %}Nadie coincide con «{{ q }}».{% else %}Todavía no hay inscritos en eventos.{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+  {% endif %}
+</div>
+{% endblock content %}

@@ -1,0 +1,29 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1100px">
+  <div class="barra-superior"><a href="{% url 'reportes_historial' %}">&#x1F860; Reportes de historial</a></div>
+  <h1>Seguimiento de moderadores</h1>
+  {% include 'presbiterio/reportes/_base.html' %}
+  <form method="get" class="rep-filtros">
+    <label>Reportes desde<input type="date" name="desde" value="{{ f.desde }}"></label>
+    <label>Hasta<input type="date" name="hasta" value="{{ f.hasta }}"></label>
+    <label class="texto">Moderador<input type="search" name="q" value="{{ f.q }}"></label>
+    <input class="boton" type="submit" value="Buscar"> <a href="{% url 'reporte_moderadores' %}">Limpiar</a>
+  </form>
+  <p class="rep-total">{{ pagina.paginator.count }} moderador{{ pagina.paginator.count|pluralize:"es" }} con iglesias a cargo{% if f.desde or f.hasta %} · reportes contados en el rango de fechas{% endif %}</p>
+  <section>
+    <table>
+      <thead><tr><th>Moderador</th><th>Iglesias a cargo</th><th>Reportes</th><th></th></tr></thead>
+      <tbody>
+      {% for fila in filas %}
+        <tr><td><b>{{ fila.miembro.nombre_completo }}</b></td>
+          <td>{% for i in fila.iglesias %}<div>{{ i.nombre }}</div>{% endfor %}</td>
+          <td>{% if fila.num_reportes %}<span class="chip ok">{{ fila.num_reportes }}</span>{% else %}<span class="chip aviso">0</span>{% endif %}</td>
+          <td><a href="{% url 'reporte_moderador' fila.miembro.id %}?{{ filtros_url }}">Ver reportes</a></td></tr>
+      {% empty %}<tr><td colspan="4" class="nota">No hay moderadores con iglesias a cargo.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% include 'presbiterio/_paginador.html' with pagina=pagina %}
+{% endblock content %}

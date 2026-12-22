@@ -1,0 +1,376 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<style>
+  .asis { --borde:#d9dde3; --suave:#f5f7fa; --texto:#1f2933; --tenue:#66707c; --primario:#1d4ed8; --peligro:#b42318; --ok:#067647;
+          color:var(--texto); font-size:14px; max-width:1200px; margin:0 auto; }
+  .asis * { box-sizing:border-box; }
+  .asis-cabecera { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin:12px 0; }
+  .asis-cabecera h1 { margin:0; font-size:22px; }
+  .asis-selector { display:flex; gap:8px; align-items:center; }
+  .asis select, .asis input[type=search] { padding:7px 9px; border:1px solid var(--borde); border-radius:8px; font:inherit; background:#fff; }
+  .asis-chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 14px; }
+  .asis-chip { padding:3px 10px; border-radius:999px; background:var(--suave); border:1px solid var(--borde); font-size:12px; }
+  .asis-chip.fuerte { background:#e8efff; border-color:#c3d4ff; color:var(--primario); font-weight:600; }
+  .asis-chip.cerrada { background:#fdecea; border-color:#f6c9c3; color:var(--peligro); font-weight:600; }
+  .asis-aviso { padding:10px 14px; border-radius:8px; margin-bottom:12px; background:#fff7e6; border:1px solid #f5d79e; }
+  .asis-aviso.error { background:#fdecea; border-color:#f6c9c3; color:var(--peligro); }
+  .asis-columnas { display:grid; grid-template-columns:1fr 1.25fr; gap:16px; }
+  @media (max-width: 900px) { .asis-columnas { grid-template-columns:1fr; } }
+  .asis-panel { border:1px solid var(--borde); border-radius:12px; background:#fff; display:flex; flex-direction:column; min-height:420px; max-height:72vh; }
+  .asis-panel header { padding:12px 14px; border-bottom:1px solid var(--borde); }
+  .asis-panel h2 { margin:0 0 8px; font-size:16px; display:flex; justify-content:space-between; align-items:center; }
+  .asis-contador { font-size:12px; color:var(--tenue); font-weight:400; }
+  .asis-filtros { display:flex; gap:8px; }
+  .asis-filtros input { flex:1; min-width:0; }
+  .asis-barra { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:13px; color:var(--tenue); }
+  .asis-lista { list-style:none; margin:0; padding:0; overflow-y:auto; flex:1; }
+  .asis-lista li { display:flex; align-items:center; gap:10px; padding:8px 14px; border-bottom:1px solid #eef0f3; }
+  .asis-lista li:hover { background:var(--suave); }
+  .asis-lista label { display:flex; align-items:center; gap:10px; flex:1; cursor:pointer; min-width:0; }
+  .asis-lista input[type=checkbox] { width:17px; height:17px; accent-color:var(--primario); }
+  .asis-nombre { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .asis-sub { font-size:12px; color:var(--tenue); }
+  .asis-persona { flex:1; min-width:0; }
+  .asis-lista select { padding:5px 6px; font-size:13px; }
+  .asis-vacio { padding:24px; text-align:center; color:var(--tenue); }
+  .asis-pie { padding:10px 14px; border-top:1px solid var(--borde); background:var(--suave); border-radius:0 0 12px 12px; }
+  .asis-btn { border:0; border-radius:8px; padding:9px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  .asis-btn.primario { background:var(--primario); color:#fff; width:100%; }
+  .asis-btn.primario:disabled { background:#9db3ec; cursor:not-allowed; }
+  .asis-btn.enlace { background:none; color:var(--primario); padding:0; font-weight:500; }
+  .asis-quitar { border:1px solid transparent; background:none; color:var(--peligro); border-radius:6px; padding:4px 8px; cursor:pointer; font-size:16px; line-height:1; }
+  .asis-quitar:hover { background:#fdecea; border-color:#f6c9c3; }
+  .asis-guardado { font-size:11px; color:var(--ok); min-width:52px; }
+  .asis-tabla { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--borde); border-radius:12px; overflow:hidden; }
+  .asis-tabla th, .asis-tabla td { padding:8px 12px; border-bottom:1px solid #eef0f3; text-align:left; }
+  .asis-tabla th { background:var(--suave); font-size:12px; text-transform:uppercase; color:var(--tenue); }
+  .asis-toast { position:fixed; right:20px; bottom:20px; padding:12px 16px; border-radius:10px; color:#fff; background:#1f2933;
+                box-shadow:0 6px 20px rgba(0,0,0,.18); opacity:0; transform:translateY(10px); transition:all .2s; z-index:1000; max-width:380px; }
+  .asis-toast.visible { opacity:1; transform:none; }
+  .asis-toast.error { background:var(--peligro); }
+</style>
+
+<div class="asis">
+  <div class="barra-superior">
+      <a href="{% if asamblea %}{% url 'asamblea' asamblea.id %}{% else %}{% url 'asambleas' %}{% endif %}">&#x1F860; Volver</a>
+  </div>
+
+  <div class="asis-cabecera">
+    <h1>Asistentes{% if asamblea %}: {{ asamblea.titulo }}{% endif %}</h1>
+    <div class="asis-selector">
+      <label for="asis-asamblea">Asamblea</label>
+      <select id="asis-asamblea">
+        <option value="">— Seleccione una asamblea —</option>
+        {% if asamblea_fuera_del_selector %}
+          <option value="{% url 'asistentes' asamblea.id %}" selected>
+            N.º {{ asamblea.numero }} · {{ asamblea.titulo }} ({{ asamblea.id_estado }})
+          </option>
+        {% endif %}
+        {% for a in asambleas %}
+          <option value="{% url 'asistentes' a.id %}" {% if asamblea and a.id == asamblea.id %}selected{% endif %}>
+            N.º {{ a.numero }} · {{ a.titulo }} ({{ a.fecha_inicio|date:"d/m/Y" }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+{% if not asamblea %}
+  <div class="asis-aviso">Seleccione una asamblea para ver y registrar sus asistentes.</div>
+{% else %}
+  <div class="asis-chips">
+    <span class="asis-chip fuerte">Modalidad: {{ asamblea.id_modalidad }}</span>
+    <span class="asis-chip {% if cerrada %}cerrada{% endif %}">Estado: {{ asamblea.id_estado }}</span>
+    <span class="asis-chip">{{ asamblea.fecha_inicio|date:"d/m/Y" }} – {{ asamblea.fecha_fin|date:"d/m/Y" }}</span>
+    <span id="asis-resumen" class="asis-chips" style="margin:0"></span>
+  </div>
+
+  {% if cerrada %}
+    <div class="asis-aviso">La asamblea está <b>cerrada</b>: solo se pueden consultar los asistentes.</div>
+    <div class="asis-filtros" style="margin-bottom:10px; max-width:420px">
+      <input type="search" id="asis-buscar-cerrada" placeholder="Buscar asistente...">
+    </div>
+    <table class="asis-tabla">
+      <thead><tr><th>#</th><th>Asistente</th><th>Identificación</th><th>Tipo de miembro</th><th>Estado</th><th>Tipo de asistencia</th></tr></thead>
+      <tbody id="asis-tabla-cerrada"></tbody>
+    </table>
+  {% elif error_config %}
+    <div class="asis-aviso error">{{ error_config }}</div>
+  {% else %}
+    <div class="asis-columnas">
+      <!-- ============ Columna 1: miembros disponibles ============ -->
+      <section class="asis-panel">
+        <header>
+          <h2>Miembros disponibles <span class="asis-contador" id="asis-cont-disp"></span></h2>
+          <div class="asis-filtros">
+            <input type="search" id="asis-buscar-disp" placeholder="Buscar por nombre o identificación...">
+            <select id="asis-tipo-miembro">
+              <option value="">Todos los tipos</option>
+              {% for t in tipos_miembro %}<option value="{{ t.id }}">{{ t.descripcion }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="asis-barra">
+            <label><input type="checkbox" id="asis-marcar-todos" checked> Marcar todos los visibles</label>
+            <span id="asis-cont-sel"></span>
+          </div>
+        </header>
+        <ul class="asis-lista" id="asis-lista-disp"></ul>
+        <div class="asis-pie">
+          <button type="button" class="asis-btn primario" id="asis-agregar">Agregar a la asamblea &rarr;</button>
+        </div>
+      </section>
+
+      <!-- ============ Columna 2: asistentes ============ -->
+      <section class="asis-panel">
+        <header>
+          <h2>Asistentes registrados <span class="asis-contador" id="asis-cont-asis"></span></h2>
+          <div class="asis-filtros">
+            <input type="search" id="asis-buscar-asis" placeholder="Buscar asistente...">
+          </div>
+          <div class="asis-barra">
+            {% if tipo_forzado %}
+              <span>Asamblea {{ modalidad }}: todos los asistentes se registran como <b>{{ tipo_forzado }}</b>.</span>
+            {% else %}
+              <span>Asamblea mixta: elija el tipo de asistencia de cada persona.</span>
+            {% endif %}
+          </div>
+        </header>
+        <ul class="asis-lista" id="asis-lista-asis"></ul>
+      </section>
+    </div>
+  {% endif %}
+
+  {{ datos|json_script:"asis-datos" }}
+{% endif %}
+</div>
+
+<div class="asis-toast" id="asis-toast" role="status" aria-live="polite"></div>
+
+{% if asamblea %}
+<script>
+(function () {
+  const CSRF = "{{ csrf_token }}";
+  const CERRADA = {{ cerrada|yesno:"true,false" }};
+  const MIXTA = {{ tipo_forzado|yesno:"false,true" }};
+  const ESTADOS = [{% for e in estados %}{id: {{ e.id }}, d: "{{ e.descripcion|escapejs }}"},{% endfor %}];
+  const TIPOS = [{% for t in tipos %}{id: {{ t.id }}, d: "{{ t.descripcion|escapejs }}"},{% endfor %}];
+  const URL_AGREGAR = "{% url 'asistentes_agregar' asamblea.id %}";
+  const URL_ACTUALIZAR = "{% url 'asistentes_actualizar' asamblea.id 0 %}";
+  const URL_QUITAR = "{% url 'asistentes_quitar' asamblea.id 0 %}";
+
+  // Orden alfabético en español (Á junto a A), sin depender de la base de datos
+  const porNombre = (a, b) => `${a.apellido} ${a.nombre}`.localeCompare(`${b.apellido} ${b.nombre}`, "es");
+  function ordenar(d) {
+    d.disponibles.sort(porNombre);
+    d.asistentes.sort((a, b) => a.miembro && b.miembro ? porNombre(a.miembro, b.miembro) : 0);
+    return d;
+  }
+  let datos = ordenar(JSON.parse(document.getElementById("asis-datos").textContent));
+  const desmarcados = new Set();   // por defecto todos los disponibles aparecen marcados
+
+  // ---------- utilidades ----------
+  const $ = id => document.getElementById(id);
+  function el(tag, props = {}, ...hijos) {
+    const n = document.createElement(tag);
+    Object.entries(props).forEach(([k, v]) => {
+      if (k === "class") n.className = v;
+      else if (k in n) n[k] = v; else n.setAttribute(k, v);
+    });
+    hijos.flat().forEach(h => h != null && n.append(h));
+    return n;
+  }
+  const norm = t => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const nombreCompleto = m => `${m.apellido}, ${m.nombre}`;
+  const coincide = (m, q) => !q || norm(`${m.nombre} ${m.apellido} ${m.apellido} ${m.nombre} ${m.identificacion}`).includes(q);
+
+  let tToast;
+  function toast(msg, error = false) {
+    const t = $("asis-toast");
+    t.textContent = msg; t.className = "asis-toast visible" + (error ? " error" : "");
+    clearTimeout(tToast); tToast = setTimeout(() => t.className = "asis-toast", 3200);
+  }
+
+  async function enviar(url, cuerpo) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF},
+      body: JSON.stringify(cuerpo || {})
+    });
+    let j = {};
+    try { j = await r.json(); } catch (_) { j = {message: "Error del servidor (" + r.status + ")"}; }
+    if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo completar la acción");
+    return j;
+  }
+
+  function opciones(lista, seleccionado) {
+    return lista.map(o => el("option", {value: o.id, textContent: o.d, selected: o.id === seleccionado}));
+  }
+
+  // ---------- resumen ----------
+  function resumen() {
+    // Primero por estado (en el orden del catálogo) y luego por tipo de asistencia
+    const contar = (lista, campo) => lista
+      .map(o => [o.d, datos.asistentes.filter(a => a[campo] === o.id).length])
+      .filter(([, n]) => n > 0);
+    const chips = [...contar(ESTADOS, "id_estado"), ...contar(TIPOS, "id_tipo")];
+    $("asis-resumen").replaceChildren(
+      el("span", {class: "asis-chip fuerte", textContent: `${datos.asistentes.length} asistente${datos.asistentes.length === 1 ? "" : "s"}`}),
+      ...chips.map(([k, v]) => el("span", {class: "asis-chip", textContent: `${k}: ${v}`}))
+    );
+  }
+
+  // ---------- modo consulta (asamblea cerrada) ----------
+  function renderCerrada() {
+    const q = norm($("asis-buscar-cerrada").value);
+    const filas = datos.asistentes.filter(a => a.miembro && coincide(a.miembro, q)).map((a, i) =>
+      el("tr", {}, el("td", {textContent: i + 1}),
+         el("td", {textContent: nombreCompleto(a.miembro)}),
+         el("td", {textContent: a.miembro.identificacion}),
+         el("td", {textContent: a.miembro.tipo_miembro}),
+         el("td", {textContent: a.estado}),
+         el("td", {textContent: a.tipo})));
+    $("asis-tabla-cerrada").replaceChildren(...(filas.length ? filas :
+      [el("tr", {}, el("td", {colSpan: 6, class: "asis-vacio", textContent: "No hay asistentes registrados."}))]));
+  }
+
+  // ---------- columna 1 ----------
+  function disponiblesVisibles() {
+    const q = norm($("asis-buscar-disp").value);
+    const tipo = $("asis-tipo-miembro").value;
+    return datos.disponibles.filter(m => coincide(m, q) && (!tipo || String(m.tipo_miembro_id) === tipo));
+  }
+
+  function renderDisponibles() {
+    const visibles = disponiblesVisibles();
+    const items = visibles.map(m => {
+      const chk = el("input", {type: "checkbox", checked: !desmarcados.has(m.id)});
+      chk.addEventListener("change", () => {
+        chk.checked ? desmarcados.delete(m.id) : desmarcados.add(m.id);
+        actualizarSeleccion();
+      });
+      return el("li", {}, el("label", {}, chk,
+        el("div", {class: "asis-persona"},
+          el("div", {class: "asis-nombre", textContent: nombreCompleto(m)}),
+          el("div", {class: "asis-sub", textContent: `${m.identificacion} · ${m.tipo_miembro}`}))));
+    });
+    $("asis-lista-disp").replaceChildren(...(items.length ? items :
+      [el("li", {class: "asis-vacio", textContent: datos.disponibles.length ? "Ningún miembro coincide con la búsqueda." : "Todos los miembros activos ya son asistentes."})]));
+    $("asis-cont-disp").textContent = visibles.length === datos.disponibles.length
+      ? `(${datos.disponibles.length})` : `(${visibles.length} de ${datos.disponibles.length})`;
+    actualizarSeleccion();
+  }
+
+  function seleccionados() { return disponiblesVisibles().filter(m => !desmarcados.has(m.id)).map(m => m.id); }
+
+  function actualizarSeleccion() {
+    const vis = disponiblesVisibles(), n = seleccionados().length;
+    $("asis-cont-sel").textContent = `${n} seleccionado${n === 1 ? "" : "s"}`;
+    $("asis-marcar-todos").checked = vis.length > 0 && n === vis.length;
+    $("asis-marcar-todos").indeterminate = n > 0 && n < vis.length;
+    const b = $("asis-agregar");
+    b.disabled = n === 0;
+    b.textContent = n ? `Agregar ${n} a la asamblea →` : "Agregar a la asamblea →";
+  }
+
+  // ---------- columna 2 ----------
+  function renderAsistentes() {
+    const q = norm($("asis-buscar-asis").value);
+    const lista = datos.asistentes.filter(a => !a.miembro || coincide(a.miembro, q));
+    const items = lista.map(a => {
+      const guardado = el("span", {class: "asis-guardado"});
+      const selEstado = el("select", {title: "Estado del asistente"}, opciones(ESTADOS, a.id_estado));
+      selEstado.addEventListener("change", () => guardar(a, {id_estado: +selEstado.value}, selEstado, guardado));
+
+      let tipo;
+      if (MIXTA) {
+        tipo = el("select", {title: "Tipo de asistencia"}, opciones(TIPOS, a.id_tipo));
+        tipo.addEventListener("change", () => guardar(a, {id_tipo: +tipo.value}, tipo, guardado));
+      } else {
+        tipo = el("span", {class: "asis-chip", textContent: a.tipo});
+      }
+
+      const quitar = el("button", {type: "button", class: "asis-quitar", title: "Quitar de la asamblea", textContent: "×"});
+      quitar.addEventListener("click", () => quitarAsistente(a, quitar));
+
+      const m = a.miembro || {nombre: "Sin miembro", apellido: "", identificacion: "", tipo_miembro: ""};
+      return el("li", {},
+        el("div", {class: "asis-persona"},
+          el("div", {class: "asis-nombre", textContent: a.miembro ? nombreCompleto(m) : m.nombre}),
+          el("div", {class: "asis-sub", textContent: `${m.identificacion} · ${m.tipo_miembro}`})),
+        selEstado, tipo, guardado, quitar);
+    });
+    $("asis-lista-asis").replaceChildren(...(items.length ? items :
+      [el("li", {class: "asis-vacio", textContent: datos.asistentes.length ? "Ningún asistente coincide con la búsqueda." : "Aún no hay asistentes. Seleccione miembros a la izquierda y agréguelos."})]));
+    $("asis-cont-asis").textContent = `(${datos.asistentes.length})`;
+  }
+
+  // ---------- acciones ----------
+  async function guardar(a, cambios, control, indicador) {
+    const anterior = cambios.id_estado !== undefined ? a.id_estado : a.id_tipo;
+    control.disabled = true; indicador.textContent = "Guardando…";
+    try {
+      const j = await enviar(URL_ACTUALIZAR.replace(/0\/$/, a.id + "/"), cambios);
+      Object.assign(a, j.asistente);
+      indicador.textContent = "✓ Guardado";
+      setTimeout(() => indicador.textContent = "", 1800);
+      resumen();
+    } catch (e) {
+      control.value = anterior; indicador.textContent = "";
+      toast(e.message, true);
+    } finally { control.disabled = false; }
+  }
+
+  async function quitarAsistente(a, boton) {
+    const nombre = a.miembro ? nombreCompleto(a.miembro) : "este asistente";
+    if (!confirm(`¿Quitar a ${nombre} de la asamblea?`)) return;
+    boton.disabled = true;
+    try {
+      const j = await enviar(URL_QUITAR.replace(/0\/$/, a.id + "/"));
+      datos = ordenar({disponibles: j.disponibles, asistentes: j.asistentes});
+      renderTodo(); toast(j.message);
+    } catch (e) { boton.disabled = false; toast(e.message, true); }
+  }
+
+  async function agregar() {
+    const ids = seleccionados();
+    if (!ids.length) return;
+    const b = $("asis-agregar");
+    b.disabled = true; b.textContent = "Agregando…";
+    try {
+      const j = await enviar(URL_AGREGAR, {miembros: ids});
+      datos = ordenar({disponibles: j.disponibles, asistentes: j.asistentes});
+      ids.forEach(id => desmarcados.delete(id));
+      renderTodo(); toast(j.message);
+    } catch (e) { toast(e.message, true); actualizarSeleccion(); }
+  }
+
+  function renderTodo() { resumen(); renderDisponibles(); renderAsistentes(); }
+
+  // ---------- eventos ----------
+  $("asis-asamblea").addEventListener("change", e => { if (e.target.value) location.href = e.target.value; });
+
+  if (CERRADA) {
+    resumen(); renderCerrada();
+    $("asis-buscar-cerrada").addEventListener("input", renderCerrada);
+    return;
+  }
+  if (!$("asis-lista-disp")) { resumen(); return; }   // catálogo incompleto
+
+  $("asis-buscar-disp").addEventListener("input", renderDisponibles);
+  $("asis-tipo-miembro").addEventListener("change", renderDisponibles);
+  $("asis-buscar-asis").addEventListener("input", renderAsistentes);
+  $("asis-agregar").addEventListener("click", agregar);
+  $("asis-marcar-todos").addEventListener("change", e => {
+    disponiblesVisibles().forEach(m => e.target.checked ? desmarcados.delete(m.id) : desmarcados.add(m.id));
+    renderDisponibles();
+  });
+  renderTodo();
+})();
+</script>
+{% else %}
+<script>
+  document.getElementById("asis-asamblea").addEventListener("change", e => { if (e.target.value) location.href = e.target.value; });
+</script>
+{% endif %}
+{% endblock content %}

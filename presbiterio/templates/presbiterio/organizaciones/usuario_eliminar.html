@@ -1,0 +1,26 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/organizaciones/_estilos.html' %}
+<div class="as" style="max-width:680px">
+  {% include 'presbiterio/organizaciones/_barra.html' with volver_url=volver volver_texto="Usuarios" %}
+  <div class="as-cab"><div><h1>Eliminar usuario de la organización</h1>
+    <div class="sub">{{ org.get_tipo_display }} · {{ org.nombre }}</div></div></div>
+
+  <form method="POST" class="as-card as-form">
+    {% csrf_token %}
+    <p style="font-size:15px; margin-top:0">¿Realmente desea eliminar a
+      <b>{{ up.usuario.get_full_name|default:up.usuario.username }}</b> ({{ up.usuario.username }}) de <b>{{ org.nombre }}</b>?</p>
+    <ul style="padding-left:18px; line-height:1.6">
+      <li>Dejará de tener acceso a la organización y se cerrarán sus sesiones abiertas en ella.</li>
+      {% if up.superusuario %}<li style="color:#b42318"><b>Es el superusuario:</b> la organización quedará sin superusuario hasta que se nombre otro.</li>{% endif %}
+      <li>Su cuenta en el sistema <b>no</b> se elimina{% if otras %}; sigue perteneciendo a:
+        {% for o in otras %}{{ o.presbiterio.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}.</li>
+      {% if miembro %}<li>Está asociado al miembro <b>{{ miembro.nombre_completo }}</b>: el miembro y su historial se conservan.</li>{% endif %}
+    </ul>
+    <div class="as-pie">
+      <a class="as-btn claro" href="{{ volver }}">Cancelar</a>
+      <button class="as-btn peligro" type="submit">Sí, eliminar de la organización</button>
+    </div>
+  </form>
+</div>
+{% endblock content %}

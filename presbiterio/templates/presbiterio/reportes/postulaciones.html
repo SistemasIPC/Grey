@@ -1,0 +1,45 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1100px">
+  <div class="barra-superior"><a href="{% url 'reportes_historial' %}">&#x1F860; Reportes de historial</a></div>
+  <h1>Reporte de postulados y elegidos</h1>
+  {% include 'presbiterio/reportes/_base.html' %}
+  <form method="get" class="rep-filtros">
+    <label class="texto">Asamblea<select name="asamblea"><option value="">Todas las asambleas con postulaciones</option>
+      {% for a in asambleas %}<option value="{{ a.id }}" {% if f.asamblea == a.id|stringformat:"s" %}selected{% endif %}>N.º {{ a.numero }} · {{ a.titulo }} ({{ a.fecha_inicio|date:"d/m/Y" }})</option>{% endfor %}</select></label>
+    <label>Órgano<select name="organo"><option value="">Todos</option>
+      {% for o in organos %}<option value="{{ o.id }}" {% if f.organo == o.id|stringformat:"s" %}selected{% endif %}>{{ o.descripcion }}</option>{% endfor %}</select></label>
+    <label style="flex-direction:row; align-items:center; gap:6px"><input type="checkbox" name="elegidos" value="1" style="min-width:0" {% if f.elegidos == '1' %}checked{% endif %}> Solo elegidos</label>
+    <input class="boton" type="submit" value="Buscar"> <a href="{% url 'reporte_postulaciones' %}">Limpiar</a>
+  </form>
+  {% for g in grupos %}
+    <section>
+      <div class="acciones" style="justify-content:space-between">
+        <h2>Asamblea N.º {{ g.asamblea.numero }} · {{ g.asamblea.titulo }} <span class="nota">· {{ g.asamblea.fecha_inicio|date:"d/m/Y" }}</span></h2>
+        <span><span class="chip">{{ g.postulados }} postulado{{ g.postulados|pluralize }}</span> <span class="chip ok">{{ g.elegidos }} elegido{{ g.elegidos|pluralize }}</span></span>
+      </div>
+      {% for e in g.elecciones %}
+        <div class="archivo" style="display:block">
+          <div class="acciones" style="justify-content:space-between">
+            <b>{{ e.eleccion.organo.descripcion }}{% if e.eleccion.cargo %} · Cargo: {{ e.eleccion.cargo }}{% endif %}</b>
+            <span class="nota">{{ e.puestos }} puesto{{ e.puestos|pluralize }} ·
+              {% if e.estado == 'Votada' %}<span class="chip ok">Votada</span>{% elif e.estado == 'En votación' %}<span class="chip aviso">En votación</span>{% else %}<span class="chip">En postulación</span>{% endif %}
+              {% if e.proceso %} · {{ e.proceso.get_tipo_votacion_display }} · {{ e.proceso.get_modalidad_display|lower }}{% if e.proceso.en_blanco %} · {{ e.proceso.en_blanco }} en blanco{% endif %}{% endif %}</span>
+          </div>
+          <table class="rep-sub">
+            <thead><tr><th>Postulado</th><th>Tipo de miembro</th><th>Votos</th><th>Resultado</th></tr></thead>
+            <tbody>{% for c in e.candidatos %}
+              <tr><td><b>{{ c.miembro.nombre_completo }}</b></td><td>{{ c.miembro.id_tipo }}</td>
+                <td>{% if e.eleccion.votada %}{{ c.votos }}{% else %}—{% endif %}</td>
+                <td>{% if c.elegido %}<span class="chip ok">✓ Elegido</span>{% elif e.eleccion.votada %}<span class="nota">No elegido</span>{% else %}<span class="nota">Pendiente</span>{% endif %}</td></tr>
+            {% empty %}<tr><td colspan="4" class="nota">Sin postulados.</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      {% endfor %}
+    </section>
+  {% empty %}
+    <section class="nota">No hay postulaciones con esos criterios.</section>
+  {% endfor %}
+</div>
+{% include 'presbiterio/_paginador.html' with pagina=pagina %}
+{% endblock content %}

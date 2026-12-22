@@ -1,0 +1,38 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab"><div><h1>Eventos</h1><div class="sub">Eventos de {% if organos|length == 1 %}{{ organos.0.descripcion }}{% else %}los órganos{% endif %}.</div></div>
+    {% if puede_crear %}<a class="as-btn primario" href="{% url 'evento_crear' %}">+ Nuevo evento</a>{% endif %}</div>
+  <form method="get" class="as-filtros">
+    <label class="texto">Buscar<input type="search" name="q" value="{{ f.q }}" placeholder="Nombre, código del evento o del evento general, lugar"></label>
+    {% if organos|length > 1 %}<label>Órgano<select name="organo"><option value="">Todos</option>
+      {% for o in organos %}<option value="{{ o.id }}" {% if f.organo == o.id|stringformat:"s" %}selected{% endif %}>{{ o.descripcion }}</option>{% endfor %}</select></label>{% endif %}
+    <label>Evento general<select name="general"><option value="">Todos</option>
+      {% for g in generales %}<option value="{{ g.id }}" {% if f.general == g.id|stringformat:"s" %}selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
+    <label>Estado<select name="estado"><option value="">Todos</option>
+      {% for c, t in estados %}<option value="{{ c }}" {% if f.estado == c %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <button class="as-btn primario" type="submit">Filtrar</button>
+  </form>
+  <div class="as-lista">
+  {% for e in pagina %}
+    <div class="as-item {% if e.estado == 'realizado' or e.estado == 'cancelado' %}cerrada{% endif %}">
+      {% if e.imagen %}<img class="ev-portada" src="{{ e.imagen.url }}" alt="">{% else %}<div class="ev-portada">📅</div>{% endif %}
+      <div><a class="as-titulo" href="{% url 'evento_detalle' e.id %}">{{ e.nombre }}</a>
+        <div class="as-meta"><span class="as-chip ev-chip-estado {{ e.estado }}">{{ e.estado_display }}</span>{% if not e.activo %}<span class="as-chip aviso">Inactivo</span>{% endif %}
+          <span class="as-chip" title="Código del evento">{{ e.codigo }}</span><span>{{ e.general.codigo }} · {{ e.general.tipo }}</span><span>👥 {{ e.general.organo.descripcion }}</span>
+          <span>📅 {{ e.fecha_inicio|date:"d/m/Y" }}{% if e.fecha_fin != e.fecha_inicio %} – {{ e.fecha_fin|date:"d/m/Y" }}{% endif %}</span>
+          {% if e.lugar %}<span>📍 {{ e.lugar }}</span>{% endif %}
+          <span>✍️ {{ e.n_inscritos }}{% if e.capacidad_efectiva %} / {{ e.capacidad_efectiva }}{% endif %} inscritos</span></div></div>
+      <div class="as-acciones">
+        <a class="as-ico" href="{% url 'evento_dashboard' e.id %}" title="Dashboard">📊</a>
+        <a class="as-ico" href="{% url 'evento_panel' e.id %}" title="Panel de check-in">✅</a>
+        <a class="as-ico" href="{% url 'evento_pantalla' e.id %}" title="Pantalla" target="_blank">🖥️</a>
+        <a class="as-ico" href="{% url 'evento_editar' e.id %}" title="Editar">✏️</a></div>
+    </div>
+  {% empty %}<div class="as-card as-vacio">{% if puede_crear %}Todavía no hay eventos. Use «Nuevo evento» para programar uno.{% else %}No hay eventos ni eventos generales vigentes para sus órganos.{% endif %}</div>{% endfor %}
+  </div>
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

@@ -1,0 +1,178 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<style>
+  .cfg { max-width:760px; margin:0 auto; color:#1f2933; font-size:14px; }
+  .cfg fieldset { border:1px solid #d9dde3; border-radius:10px; padding:12px 16px; margin:0 0 14px; }
+  .cfg legend { font-weight:700; padding:0 6px; }
+  .cfg .campo { display:flex; flex-direction:column; gap:4px; margin-bottom:12px; }
+  .cfg .campo input { max-width:220px; padding:6px 8px; }
+  .cfg .nota { font-size:12px; color:#66707c; }
+  .cfg .campo[hidden] { display:none; }
+  .cfg .error { color:#b42318; font-size:13px; }
+  .cfg .opcion { display:flex; gap:10px; align-items:flex-start; border:1px solid #d9dde3; border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer; }
+  .cfg .opcion:has(input:checked) { border-color:#1d4ed8; background:#eef3ff; }
+  .cfg .opcion b { display:block; }
+  .cfg .aviso { padding:9px 12px; border-radius:8px; background:#fff7e6; border:1px solid #f5d79e; margin-bottom:12px; }
+</style>
+
+<div class="cfg">
+  <div class="barra-superior">
+    <h1>Configuración del presbiterio</h1>
+    <a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a>
+  </div>
+  <p class="nota">{{ presbiterio }} · Cada presbiterio tiene una única configuración.</p>
+
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  {% if nueva %}<div class="aviso">Este presbiterio aún no tiene configuración. Complete los datos y guarde.</div>{% endif %}
+
+  <form method="POST" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="error">{{ form.non_field_errors }}</div>{% endif %}
+
+    <fieldset>
+      <legend>Reportes estadísticos</legend>
+      {% for campo in form %}{% if campo.name == "fecha_reporte" or campo.name == "cantidad_anios" %}
+        <div class="campo">{{ campo.label_tag }} {{ campo }}
+          {% if campo.help_text %}<span class="nota">{{ campo.help_text }}</span>{% endif %}
+          {% for e in campo.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+      {% endif %}{% endfor %}
+    </fieldset>
+
+    <fieldset>
+      <legend>Órganos</legend>
+      <div class="campo">{{ form.periodo_miembros_organo.label_tag }} {{ form.periodo_miembros_organo }}
+        <span class="nota">{{ form.periodo_miembros_organo.help_text }}</span>
+        {% for e in form.periodo_miembros_organo.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>{{ form.tipo_votacion_postulacion.label }}</legend>
+      {% for radio, descripcion in opciones_votacion %}
+        <label class="opcion">{{ radio.tag }}
+          <span><b>{{ radio.choice_label }}</b><span class="nota">{{ descripcion }}</span></span>
+        </label>
+      {% endfor %}
+      {% for e in form.tipo_votacion_postulacion.errors %}<span class="error">{{ e }}</span>{% endfor %}
+      <div class="campo" id="campo-voto-limitado" style="margin-top:10px">
+        {{ form.voto_limitado.label_tag }} {{ form.voto_limitado }}
+        <span class="nota">{{ form.voto_limitado.help_text }}</span>
+        {% for e in form.voto_limitado.errors %}<span class="error">{{ e }}</span>{% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Listados</legend>
+      <div class="campo">{{ form.registros_por_pagina.label_tag }} {{ form.registros_por_pagina }}
+        <span class="nota">Cantidad de filas que muestra cada listado (miembros, asambleas, órganos, reportes…) antes de pasar a la página siguiente.</span>
+        {% for e in form.registros_por_pagina.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Mensajes</legend>
+      {% for campo in form %}{% if campo.name == "remitente_nombre" or campo.name == "correo_respuesta" or campo.name == "indicativo_whatsapp" %}
+      <div class="campo">{{ campo.label_tag }} {{ campo }}<span class="nota">{{ campo.help_text }}</span>
+        {% for e in campo.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>{% endif %}{% endfor %}
+    </fieldset>
+
+    <fieldset>
+      <legend>Aviso automático al inscribirse (eventos y asambleas)</legend>
+      <p class="nota" style="margin-top:0">Cuando alguien se inscribe por el enlace público, el correo sale enseguida; el WhatsApp
+        (opción gratuita) queda en «Mensajes → WhatsApp por enviar» para mandarlo con un clic.</p>
+      {% for campo in form %}{% if campo.name|slice:":6" == "aviso_" %}
+      <div class="campo" {% if campo.field.widget.input_type == "checkbox" %}style="flex-direction:row; gap:8px; align-items:center"{% endif %}>{{ campo.label_tag }} {{ campo }}
+        {% if campo.help_text %}<span class="nota">{{ campo.help_text }}</span>{% endif %}
+        {% for e in campo.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>{% endif %}{% endfor %}
+    </fieldset>
+
+    <fieldset>
+      <legend>Página de registro de usuarios</legend>
+      {% if form.instance.imagen_banner_presbiterio %}
+        <img src="{{ form.instance.imagen_banner_presbiterio.url }}" alt="Banner actual"
+             style="display:block; max-width:100%; max-height:160px; object-fit:cover; border-radius:10px; margin:4px 0 10px">
+      {% endif %}
+      <div class="campo">{{ form.imagen_banner_presbiterio.label_tag }} {{ form.imagen_banner_presbiterio }}
+        <span class="nota">{{ form.imagen_banner_presbiterio.help_text }}</span>
+        {% for e in form.imagen_banner_presbiterio.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+      <div class="campo">{{ form.logo_presbiterio.label_tag }}
+        {% if form.instance.logo_presbiterio %}<img src="{{ form.instance.logo_presbiterio.url }}" alt="Logo actual" style="height:40px; display:block; margin:4px 0">{% endif %}
+        {{ form.logo_presbiterio }}
+        <span class="nota">Aparece junto al nombre en la barra del menú. JPG, PNG o WebP de hasta 1 MB; mejor cuadrado o apaisado, con fondo transparente.</span>
+        {% for e in form.logo_presbiterio.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+      <div class="campo">{{ form.altura_banner.label_tag }} {{ form.altura_banner }}
+        <span class="nota">Alto del banner sobre el contenido. En celular se muestra más bajo.</span></div>
+      <p class="nota">Enlace de registro de usuarios: <code>{{ request.scheme }}://{{ request.get_host }}{% url 'registro_presbiterio_token' presbiterio.token %}</code></p>
+      <p class="nota">Enlace de registro de miembros (indican su tipo de miembro): <code>{{ request.scheme }}://{{ request.get_host }}{% url 'registro_miembro_token' presbiterio.token %}</code></p>
+    </fieldset>
+
+    <input class="boton" type="submit" value="Guardar">
+  </form>
+
+  <fieldset style="margin-top:18px">
+    <legend>Datos del presbiterio</legend>
+    <p class="nota">Descripción, dirección, teléfono y correo del presbiterio (los edita su superusuario).</p>
+    <a class="boton" href="{% url 'datos_presbiterio' %}">Editar datos</a> <a class="boton" href="{% url 'usuarios_presbiterio' %}">Usuarios y accesos</a>
+    <a class="boton" href="{% url 'perfiles_usuario' %}">Perfiles</a>
+    <a class="boton" href="{% url 'accesos_cargo' %}">Accesos por órgano y cargo</a>
+    {% if request.user.is_superuser %} <a class="boton" href="{% url 'organizaciones' %}">Administrar organizaciones</a>{% endif %}
+  </fieldset>
+
+  <fieldset style="margin-top:18px">
+    <legend>Cargar mociones desde Excel</legend>
+    <p class="nota">Registre las mociones de una asamblea a partir del acta en Excel: número y fecha de la asamblea en la primera
+      fila, y luego cada moción con su resultado y votación. Antes de guardar verá una vista previa.</p>
+    <a class="boton" href="{% url 'importar_mociones' %}">Cargar mociones</a>
+  </fieldset>
+
+  <fieldset id="votaciones-en-curso" style="margin-top:18px">
+    <legend>Votaciones en curso</legend>
+    {% if votaciones_en_curso %}
+      <p class="nota">Si una votación quedó abierta y bloquea el sistema (por ejemplo, tras reiniciar el servidor),
+        desbloquéela aquí. Se cancela sin registrar resultado, los votos de ese intento quedan en el historial como
+        «Cancelada», y la moción, el informe o la postulación siguen activos para volver a votarlos.</p>
+      <table style="width:100%; border-collapse:collapse; font-size:13px">
+        <thead><tr style="text-align:left; border-bottom:1px solid #d9dde3">
+          <th>Asamblea</th><th>Tipo</th><th>Asunto</th><th>Desde</th><th>Votos</th><th></th></tr></thead>
+        <tbody>
+        {% for v in votaciones_en_curso %}
+          <tr style="border-bottom:1px solid #eef0f3">
+            <td>{{ v.asamblea }}</td><td>{{ v.tipo }}</td>
+            <td>{{ v.asunto }}{% if v.intento %} <span class="nota">· intento {{ v.intento }} · {{ v.modalidad }}</span>{% endif %}</td>
+            <td>{{ v.desde|default:"—" }}</td><td>{{ v.votos }}</td>
+            <td>
+              <form method="POST" action="{% url 'desbloquear_votacion' %}"
+                    onsubmit="return confirm('¿Desbloquear esta votación? Se cancelará sin registrar resultado.');">
+                {% csrf_token %}<input type="hidden" name="clave" value="{{ v.clave }}">
+                <button type="submit" class="boton">Desbloquear</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% if votaciones_en_curso|length > 1 %}
+        <form method="POST" action="{% url 'desbloquear_votacion' %}" style="margin-top:10px"
+              onsubmit="return confirm('¿Desbloquear todas las votaciones en curso? Se cancelarán sin registrar resultado.');">
+          {% csrf_token %}<button type="submit" class="boton">Desbloquear todas</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <p class="nota">No hay votaciones en curso en las asambleas del presbiterio.</p>
+    {% endif %}
+  </fieldset>
+</div>
+
+<script>
+// El campo "Cantidad de votos" solo aplica al voto limitado
+(function () {
+  const radios = document.querySelectorAll("input[name=tipo_votacion_postulacion]");
+  const campo = document.getElementById("campo-voto-limitado");
+  const actualizar = () => {
+    const sel = document.querySelector("input[name=tipo_votacion_postulacion]:checked");
+    campo.hidden = !sel || sel.value !== "{{ voto_limitado }}";
+  };
+  radios.forEach(r => r.addEventListener("change", actualizar));
+  actualizar();
+})();
+</script>
+{% endblock content %}

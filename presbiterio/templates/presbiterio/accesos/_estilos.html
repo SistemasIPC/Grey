@@ -1,0 +1,21 @@
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<style>
+  .ac-tabs { display:flex; gap:4px; border-bottom:1px solid var(--borde); margin:0 0 16px; flex-wrap:wrap; }
+  .ac-tabs a { padding:10px 14px; text-decoration:none; color:#475569; font-weight:600; font-size:14px; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .ac-tabs a.sel { color:var(--primario); border-bottom-color:var(--primario); }
+  .ac-tabs a:hover { color:var(--primario); }
+  .ac-grupos { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px; }
+  .ac-grupo { border:1px solid var(--borde); border-radius:12px; padding:10px 12px; background:#fff; }
+  .ac-grupo h3 { margin:0 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--tenue); display:flex; justify-content:space-between; }
+  .ac-grupo h3 button { border:0; background:none; color:var(--primario); font-size:11px; cursor:pointer; text-transform:none; letter-spacing:0; }
+  .ac-check { display:flex; gap:9px; align-items:center; padding:6px 4px; border-radius:8px; cursor:pointer; font-size:14px; }
+  .ac-check:hover { background:var(--suave); }
+  .ac-check input { width:17px; height:17px; flex:none; }
+  .ac-mods { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+  .ac-mod { font-size:12px; background:#eef3ff; color:#1d4ed8; border-radius:999px; padding:2px 9px; }
+  .ac-origen { font-size:11px; color:#66707c; }
+  .ac-fila { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:12px 0; border-bottom:1px solid #eef0f3; }
+  .ac-fila:last-child { border-bottom:0; }
+  .ac-nota { font-size:13px; color:#66707c; margin:0 0 12px; }
+  .ac-aviso { background:#fff7e6; border:1px solid #fde2a8; color:#8a5a00; border-radius:12px; padding:10px 14px; font-size:14px; margin-bottom:14px; }
+</style>

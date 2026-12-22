@@ -1,0 +1,59 @@
+{# modo="sistema": superusuario del sistema (ficha de la organización) · modo="presbiterio": su superusuario #}
+<style>
+  .og-ayuda { font-size:13px; color:#66707c; margin:0 0 10px; }
+  .og-usr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid #eef0f3; }
+  .og-usr:last-child { border-bottom:0; }
+  .og-usr .quien b { display:block; } .og-usr .quien small { color:#66707c; }
+  .og-usr.inactivo .quien { opacity:.6; }
+  .og-usr form { display:inline; margin:0; }
+  .og-usr .acc { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .og-usr .as-btn { padding:6px 11px; font-size:12.5px; }
+  .og-super { background:#fef3c7; color:#92400e; }
+  .og-usr .og-quitar { color:#b42318; } .og-usr .og-quitar:hover { background:#fdecea; border-color:#f6c9c3; }
+</style>
+{% for u in usuarios %}
+  <div class="og-usr {% if not u.activo %}inactivo{% endif %}">
+    <div class="quien">
+      <b>{{ u.usuario.get_full_name|default:u.usuario.username }}
+        {% if u.superusuario %}<span class="as-chip og-super">★ Superusuario</span>{% endif %}
+        {% if not u.activo %}<span class="as-chip cerrada">Inactivo</span>{% endif %}
+        {% if modo == "presbiterio" and u.usuario_id == request.user.id %}<span class="as-chip">Usted</span>{% endif %}</b>
+      <small>{{ u.usuario.username }}{% if u.correo %} · {{ u.correo }}{% endif %} · último ingreso: {{ u.tiempo_inactividad }}</small>
+      {% if modo == "presbiterio" %}<small style="display:block; margin-top:3px">
+        {% if u.superusuario %}Todos los módulos habilitados{% elif u.perfil %}<span class="as-chip">🏷️ {{ u.perfil.nombre }}</span>{% else %}<span class="as-chip aviso">Sin perfil</span>{% endif %}
+        {% if u.modulos_extra %}<span class="as-chip">+{{ u.modulos_extra|length }} extra</span>{% endif %}
+        {% if not u.superusuario %}· {{ u.num_modulos }} módulo{{ u.num_modulos|pluralize }}{% endif %}</small>{% endif %}
+    </div>
+    <div class="acc">
+      {% if modo == "sistema" %}
+        {% if u.superusuario %}
+          <form method="POST" action="{% url 'organizacion_usuario' org.id u.id 'quitar_superusuario' %}"
+                onsubmit="return confirm('¿Quitar el rol de superusuario a {{ u.usuario.username|escapejs }}? La organización quedará sin superusuario.')">
+            {% csrf_token %}<button class="as-btn claro" type="submit">Quitar superusuario</button></form>
+        {% elif u.activo %}
+          <form method="POST" action="{% url 'organizacion_usuario' org.id u.id 'superusuario' %}"
+                onsubmit="return confirm('¿Nombrar superusuario a {{ u.usuario.username|escapejs }}?{% for o in usuarios %}{% if o.superusuario %} {{ o.usuario.username|escapejs }} dejará de serlo.{% endif %}{% endfor %}')">
+            {% csrf_token %}<button class="as-btn claro" type="submit">★ Hacer superusuario</button></form>
+        {% endif %}
+        <form method="POST" action="{% url 'organizacion_usuario' org.id u.id u.activo|yesno:'desactivar,activar' %}"
+              {% if u.superusuario %}onsubmit="return confirm('Al desactivarlo deja de ser superusuario. ¿Continuar?')"{% endif %}>
+          {% csrf_token %}<button class="as-btn claro" type="submit">{{ u.activo|yesno:"Desactivar,Activar" }}</button></form>
+        <a class="as-btn claro og-quitar" href="{% url 'organizacion_usuario_eliminar' org.id u.id %}">Eliminar</a>
+      {% endif %}
+      {% if modo == "presbiterio" %}<a class="as-btn primario" href="{% url 'usuario_accesos' u.id %}">Accesos</a>{% endif %}
+      {% if modo == "sistema" %}{% elif u.usuario_id != request.user.id %}
+        {% if u.activo %}
+          <form method="POST" onsubmit="return confirm('¿Traspasar el rol de superusuario a {{ u.usuario.username|escapejs }}? Usted dejará de ser superusuario y ya no podrá gestionar usuarios.')">
+            {% csrf_token %}<input type="hidden" name="usuario" value="{{ u.id }}"><input type="hidden" name="accion" value="superusuario">
+            <button class="as-btn claro" type="submit">★ Traspasar superusuario</button></form>
+        {% endif %}
+        <form method="POST">{% csrf_token %}<input type="hidden" name="usuario" value="{{ u.id }}">
+          <input type="hidden" name="accion" value="{{ u.activo|yesno:'desactivar,activar' }}">
+          <button class="as-btn claro" type="submit">{{ u.activo|yesno:"Desactivar,Activar" }}</button></form>
+        <a class="as-btn claro og-quitar" href="{% url 'usuarios_presbiterio_eliminar' u.id %}">Eliminar</a>
+      {% endif %}
+    </div>
+  </div>
+{% empty %}
+  <p class="og-ayuda">La organización aún no tiene usuarios. Se registran con su enlace de registro.</p>
+{% endfor %}

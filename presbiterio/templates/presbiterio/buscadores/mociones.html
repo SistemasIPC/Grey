@@ -1,0 +1,36 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1100px">
+  {% include 'presbiterio/buscadores/_base.html' %}
+  <form method="get" class="bus-filtros">
+    <label class="texto">Describa la moción<input type="search" name="q" value="{{ f.q }}" placeholder="Palabras del título, el texto o el resultado" autofocus></label>
+    {% include 'presbiterio/buscadores/_filtros_asamblea.html' %}
+    <button class="boton" type="submit">Buscar</button>{% if busco %} <a class="limpiar" href="{% url 'buscar_mociones' %}">Limpiar</a>{% endif %}
+  </form>
+  <p class="bus-total">{{ pagina.paginator.count }} moci{{ pagina.paginator.count|pluralize:"ón,ones" }}{% if not busco %} (las más recientes primero){% endif %}</p>
+  {% for m in pagina %}
+    <article class="bus-item">
+      <h3>{% if m.mocion_padre_id %}↳ {% endif %}{{ m.titulo }}</h3>
+      <div class="bus-meta">
+        {% with a=m.id_asamblea %}{% include 'presbiterio/buscadores/_asamblea_meta.html' %}{% endwith %}
+      </div>
+      <div class="bus-meta" style="margin-top:4px">
+        <span class="chip">{{ m.id_tipo }}</span>
+        <span class="chip {% if m.votada %}ok{% endif %}">{{ m.id_estado }}</span>
+        {% if m.id_organo_presenta %}<span>Presenta: {{ m.id_organo_presenta }}</span>{% elif m.id_asistente_presenta %}<span>Presenta: {{ m.id_asistente_presenta.id_miembro }}</span>{% endif %}
+        {% if m.mocion_padre_id %}<span>Derivada de: {{ m.mocion_padre }}</span>{% endif %}
+        {% if m.votada %}<span>Votos — a favor {{ m.afavor|default:0 }} · en contra {{ m.encontra|default:0 }} · en blanco {{ m.enblanco|default:0 }}</span>{% endif %}
+      </div>
+      {% if m.mocion and m.mocion|striptags|lower != m.titulo|lower %}<p class="bus-texto">{{ m.mocion|truncatechars:260 }}</p>{% endif %}
+      {% if m.mocion|length > 260 or m.resultado or m.observacion %}
+        <details><summary>Ver texto completo{% if m.resultado %} y resultado{% endif %}</summary>
+          <dl>{% if m.mocion %}<dt>Moción</dt><dd>{{ m.mocion }}</dd>{% endif %}
+            {% if m.resultado %}<dt>Resultado</dt><dd>{{ m.resultado }}</dd>{% endif %}
+            {% if m.observacion %}<dt>Observación</dt><dd>{{ m.observacion }}</dd>{% endif %}</dl>
+        </details>
+      {% endif %}
+    </article>
+  {% empty %}{% include 'presbiterio/buscadores/_vacio.html' with texto_vacio="Todavía no hay mociones registradas." %}{% endfor %}
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

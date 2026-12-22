@@ -1,0 +1,7 @@
+<div class="archivo">
+  <span>{{ icono|default:"📄" }}</span>
+  <span class="nombre">{% if etiqueta %}<b>{{ etiqueta }}:</b> {% endif %}<a href="{% url ruta_archivo ar.id %}?descargar=0" target="_blank" rel="noopener">{{ ar.nombre_original|default:ar.archivo.name }}</a>
+    {% if ar.descripcion %}<span class="nota"> · {{ ar.descripcion }}</span>{% endif %}
+    {% if ar.tamano %}<span class="nota"> · {{ ar.tamano|filesizeformat }}</span>{% endif %}</span>
+  <a class="descargar" href="{% url ruta_archivo ar.id %}">⬇ Descargar</a>
+</div>

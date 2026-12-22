@@ -1,0 +1,21 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/actas/_estilos.html' %}
+<div class="act">
+  <div class="barra-superior"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <h1>Actas de los órganos</h1>
+  <p class="nota">Solo aparecen los órganos donde usted es secretario o moderador.</p>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  <div class="grid">
+    {% for o in organos %}
+      <a class="tarjeta" href="{% url 'acta_list' o.id %}">
+        <h2>{{ o.descripcion }}</h2>
+        <div class="nota">{% for k, cargo in cargos.items %}{% if k == o.id %}Su cargo: {{ cargo }}{% endif %}{% endfor %}</div>
+        <div style="margin-top:8px"><span class="chip">{{ o.num_actas }} acta{{ o.num_actas|pluralize }}</span></div>
+      </a>
+    {% empty %}
+      <div class="tarjeta">No es secretario ni moderador de ningún órgano, por lo que no puede gestionar actas.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock content %}

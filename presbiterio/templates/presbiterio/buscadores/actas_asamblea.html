@@ -1,0 +1,25 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1100px">
+  {% include 'presbiterio/buscadores/_base.html' %}
+  <form method="get" class="bus-filtros">
+    <label class="texto">Describa la asamblea<input type="search" name="q" value="{{ f.q }}" placeholder="Palabras del título, la descripción o el archivo" autofocus></label>
+    {% include 'presbiterio/buscadores/_filtros_asamblea.html' %}
+    <button class="boton" type="submit">Buscar</button>{% if busco %} <a class="limpiar" href="{% url 'buscar_actas_asamblea' %}">Limpiar</a>{% endif %}
+  </form>
+  <p class="bus-total">{{ pagina.paginator.count }} asamblea{{ pagina.paginator.count|pluralize }} con acta o soportes</p>
+  {% for a in pagina %}
+    <article class="bus-item">
+      <div class="bus-meta">{% include 'presbiterio/buscadores/_asamblea_meta.html' %}{% if a.id_estado %}<span class="chip">{{ a.id_estado }}</span>{% endif %}</div>
+      {% if a.descripcion %}<p class="bus-texto nota">{{ a.descripcion|truncatechars:220 }}</p>{% endif %}
+      <div class="bus-archivos">
+        {% for d in a.documentos.all %}
+          {% if d.tipo == 'A' %}{% include 'presbiterio/buscadores/_archivo.html' with ar=d ruta_archivo='buscar_archivo_asamblea' etiqueta='Acta' icono='📄' %}
+          {% else %}{% include 'presbiterio/buscadores/_archivo.html' with ar=d ruta_archivo='buscar_archivo_asamblea' etiqueta='Soporte' icono='📎' %}{% endif %}
+        {% endfor %}
+      </div>
+    </article>
+  {% empty %}{% include 'presbiterio/buscadores/_vacio.html' with texto_vacio="Todavía no se ha cargado el acta de ninguna asamblea." %}{% endfor %}
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

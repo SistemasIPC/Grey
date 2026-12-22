@@ -1,0 +1,18 @@
+{% extends 'presbiterio/cuenta/_recuperar_base.html' %}
+{% block paso %}
+{% if validlink %}
+<form method="POST" class="pb-card as-form" novalidate>{% csrf_token %}
+  <h2>Nueva contraseña</h2>
+  <p class="pb-sub">Escriba su nueva contraseña dos veces.</p>
+  {% if form.non_field_errors %}<div class="as-alerta">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="as-campos" style="grid-template-columns:1fr">
+    {% include 'presbiterio/miembro/_campo.html' with campo=form.new_password1 clase="ancho" %}
+    {% include 'presbiterio/miembro/_campo.html' with campo=form.new_password2 clase="ancho" %}</div>
+  <div class="as-pie"><button class="as-btn primario" type="submit" style="width:100%; justify-content:center">Guardar la contraseña</button></div>
+</form>
+{% else %}
+<div class="pb-card pb-ok"><div class="ico">⌛</div><h2>El enlace ya no es válido</h2>
+  <p class="pb-sub">Puede que ya se haya usado o que haya vencido. Solicite uno nuevo.</p>
+  <a class="as-btn primario" href="{% url 'recuperar_contrasena' %}">Solicitar otro enlace</a></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+<div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+<div class="as-cab"><div><h1>Reportes de eventos</h1></div></div>
+<nav class="ev-nav">
+  <a href="{% url 'reporte_eventos_realizados' %}" class="{% if tab == 'realizados' %}actual{% endif %}">Eventos realizados</a>
+  <a href="{% url 'reporte_evento_asistencia' %}" class="{% if tab == 'asistencia' %}actual{% endif %}">Inscritos y asistentes de un evento</a>
+  <a href="{% url 'reporte_asistencia_personas' %}" class="{% if tab == 'personas' %}actual{% endif %}">Asistencia por persona</a>
+</nav>

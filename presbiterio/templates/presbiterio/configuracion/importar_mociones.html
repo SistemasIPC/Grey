@@ -1,0 +1,98 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<style>
+  .im-tabla { width:100%; border-collapse:collapse; font-size:13px; }
+  .im-tabla th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--tenue); background:var(--suave); padding:8px; position:sticky; top:0; }
+  .im-tabla td { padding:8px; border-bottom:1px solid #eef0f3; vertical-align:top; }
+  .im-scroll { max-height:60vh; overflow:auto; border:1px solid var(--borde); border-radius:12px; }
+  .im-kpis { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:10px; margin:12px 0; }
+  .im-kpi { border:1px solid var(--borde); border-radius:12px; padding:10px 12px; background:#fff; }
+  .im-kpi b { display:block; font-size:22px; } .im-kpi span { font-size:12px; color:var(--tenue); }
+  .im-res { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .im-res.aprobada { background:#e7f6ec; color:#067647; } .im-res.no_aprobada { background:#fdecea; color:#b42318; }
+  .im-res.eleccion { background:#eef3ff; color:#1d4ed8; } .im-res.sin_resultado { background:#fff7e6; color:#8a5a00; }
+  .im-avisos { max-height:180px; overflow:auto; font-size:13px; }
+  .im-formato { font-size:13px; color:#334155; } .im-formato code { background:var(--suave); padding:1px 5px; border-radius:5px; }
+  @media (max-width: 800px) { .im-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+</style>
+<div class="as">
+  <div class="as-barra"><a href="{% url 'configuracion_presbiterio' %}">&#x1F860; Configuración del presbiterio</a></div>
+  <div class="as-cab"><div><h1>Cargar mociones desde Excel</h1><div class="sub">{{ presbiterio }}</div></div></div>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+
+  {% if not datos %}
+    <div class="as-card">
+      <form method="POST" enctype="multipart/form-data" class="as-form">
+        {% csrf_token %}<input type="hidden" name="accion" value="previsualizar">
+        <div class="as-campo"><label for="archivo">Archivo del acta (.xlsx)</label>
+          <input type="file" id="archivo" name="archivo" accept=".xlsx,.xlsm" required></div>
+        <div class="as-pie"><button class="as-btn primario" type="submit">Ver vista previa</button></div>
+      </form>
+    </div>
+    <div class="as-card im-formato" style="margin-top:14px">
+      <b>Formato esperado</b>
+      <ul>
+        <li><b>Fila 1:</b> número de la asamblea y fecha. Ej.: <code>Asamblea Ordinaria – Acta No. 165</code> · <code>Fecha: 13, 14, 15 y 16 de noviembre de 2026</code>.</li>
+        <li><b>Encabezados:</b> <code>N°</code>, <code>Tema / Sección</code>, <code>Descripción de la moción</code>, <code>¿Aprobada?</code>, <code>Votos a favor</code>, <code>Votos en contra</code>, <code>Votos en blanco</code>, <code>Observaciones</code>.</li>
+        <li><b>Sesiones:</b> filas como <code>I SESIÓN – Viernes 13 de noviembre de 2026</code>; las mociones siguientes quedan en esa sesión.</li>
+        <li><b>Resultado:</b> <code>Aprobada</code>, <code>No aprobada</code>, <code>Elegido…</code> (elecciones) o vacío / <code>No consta en el acta</code>. <code>Unanimidad</code> en votos a favor = aprobada por unanimidad.</li>
+      </ul>
+      <p>Si la asamblea con ese número no existe en el presbiterio, se crea cerrada con esas fechas; si existe, se le agregan las mociones.</p>
+    </div>
+  {% else %}
+    <div class="as-card">
+      <h2 style="margin:0 0 4px; font-size:17px">Vista previa · {{ datos.archivo }}</h2>
+      <p style="margin:4px 0">Asamblea <b>N.º {{ datos.numero }}</b> · {{ datos.titulo }} · <b>{{ datos.tipo|default:"Ordinaria" }}</b> · {{ datos.fecha_texto }}</p>
+      {% if existente %}
+        <p class="as-chip abierta" style="font-size:12px">La asamblea ya existe ({{ existente.titulo }}, {{ existente.id_estado }}): las mociones se le agregarán.</p>
+      {% else %}
+        <p class="as-chip aviso" style="font-size:12px">La asamblea no existe: se creará cerrada, del {{ datos.fecha_inicio }} al {{ datos.fecha_fin }}.</p>
+      {% endif %}
+
+      <div class="im-kpis">
+        <div class="im-kpi"><b>{{ datos.mociones|length }}</b><span>mociones</span></div>
+        <div class="im-kpi"><b>{{ datos.resumen.aprobada }}</b><span>aprobadas</span></div>
+        <div class="im-kpi"><b>{{ datos.resumen.no_aprobada }}</b><span>no aprobadas</span></div>
+        <div class="im-kpi"><b>{{ datos.resumen.eleccion }}</b><span>elecciones</span></div>
+        <div class="im-kpi"><b>{{ datos.resumen.sin_resultado }}</b><span>sin resultado</span></div>
+      </div>
+      {% if datos.sesiones %}<p><b>Sesiones ({{ datos.sesiones|length }}):</b> {% for s in datos.sesiones %}{{ s.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+
+      {% if datos.advertencias %}
+        <details {% if datos.advertencias|length < 6 %}open{% endif %}><summary><b>{{ datos.advertencias|length }} advertencia{{ datos.advertencias|length|pluralize }}</b></summary>
+          <ul class="im-avisos">{% for a in datos.advertencias %}<li>{{ a }}</li>{% endfor %}</ul></details>
+      {% endif %}
+      {% for n in datos.notas %}<p class="nota" style="color:#66707c; font-size:12px">{{ n }}</p>{% endfor %}
+    </div>
+
+    <div class="im-scroll" style="margin-top:14px">
+      <table class="im-tabla">
+        <thead><tr><th>Fila</th><th>N.º</th><th>Sesión</th><th>Tema</th><th>Descripción</th><th>Resultado</th><th>A favor</th><th>En contra</th><th>En blanco</th><th>Observación</th></tr></thead>
+        <tbody>
+        {% for m in datos.mociones %}
+          <tr><td>{{ m.fila }}</td><td>{{ m.n }}</td>
+            <td>{% for k, nombre in sesiones_por_indice.items %}{% if k == m.sesion %}{{ nombre|truncatechars:18 }}{% endif %}{% endfor %}</td>
+            <td>{{ m.tema }}</td><td>{{ m.descripcion }}</td>
+            <td><span class="im-res {{ m.resultado }}">{{ m.resultado_display }}</span>{% if m.resultado == 'eleccion' or m.resultado == 'sin_resultado' %}<div style="font-size:11px; color:#66707c">{{ m.texto_resultado }}</div>{% endif %}</td>
+            <td>{% if m.unanimidad %}Unanimidad{% else %}{{ m.a_favor|default_if_none:"—" }}{% endif %}</td>
+            <td>{{ m.en_contra|default_if_none:"—" }}</td><td>{{ m.en_blanco|default_if_none:"—" }}</td>
+            <td style="font-size:12px; color:#66707c">{{ m.observacion }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <form method="POST" class="as-card" style="margin-top:14px">
+      {% csrf_token %}
+      {% if existente %}<label style="display:flex; gap:8px; align-items:center"><input type="checkbox" name="omitir" value="1" checked style="width:18px; height:18px">
+        Omitir las mociones que ya estén registradas en la asamblea (misma descripción)</label>{% else %}<input type="hidden" name="omitir" value="1">{% endif %}
+      <div class="as-pie">
+        <button class="as-btn claro" type="submit" name="accion" value="cancelar" formnovalidate>Cancelar y cargar otro archivo</button>
+        <button class="as-btn primario" type="submit" name="accion" value="confirmar">Registrar {{ datos.mociones|length }} mociones</button>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock content %}

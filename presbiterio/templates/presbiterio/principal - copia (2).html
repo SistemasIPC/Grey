@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+        <meta charset="UTF-8">  <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>La Grey</title>
+
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Abel&family=Lato:ital,wght@0,100;0,300;0,400;0,700;0,900;1,100;1,300;1,400;1,700;1,900&display=swap" rel="stylesheet">
+
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Abel&display=swap" rel="stylesheet">
+
+        <!-- Calendario -->
+ <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+ <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+
+    <!-- En la cabecera (Head) -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
+
+    <!-- Al final del Body -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+
+
+
+
+     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- CSS de Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<!-- JS de Leaflet -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+
+</head>
+<body>
+
+
+<style>
+
+.header-principal {
+
+    {% if request.session.ruta_imagen_banner_presbiterio %}
+    background-image: url('/media/{{ request.session.ruta_imagen_banner_presbiterio }}?v={{ request.session.version_banner }}');
+    {% else %}
+    background-image: linear-gradient(135deg, #1e293b, #334155);   /* sin banner configurado */
+    {% endif %}
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+    min-height: 250px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    position: relative;
+    padding: 20px;
+    overflow: hidden;
+}
+
+
+.header-principal::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.45);
+}
+
+
+.header-principal h1,
+.header-principal p {
+    position: relative;
+    z-index: 2;
+    margin: 0;
+}
+
+
+.header-principal h1 {
+    font-size: 3rem;
+    font-weight: bold;
+}
+
+
+.header-principal p {
+    font-size: 1.2rem;
+    margin-top: 10px;
+}
+
+
+
+/* =========================
+   TABLET
+========================= */
+@media (max-width: 992px) {
+    .header-principal {
+        min-height: 220px;
+    }
+    .header-principal h1 {
+        font-size: 2.3rem;
+    }
+}
+
+
+/* =========================
+   CELULAR
+========================= */
+
+@media (max-width: 576px) {
+    .header-principal {
+        min-height: 180px;
+        padding: 15px;
+    }
+
+    .header-principal h1 {
+        font-size: 1.7rem;
+    }
+
+    .header-principal p {
+        font-size: 1rem;
+    }
+}
+
+</style>
+
+    <header class="header-principal text-gray text-center py-4">
+        <!--<h1>Bienvenido a la Grey</h1>
+        <p>Cuidando de buena manera</p> -->
+    </header>
+
+
+       <!-- Menú de navegación: solo los módulos a los que el usuario tiene acceso (presbiterio/accesos.py) -->
+    {% load accesos_menu %}{% menu_usuario as menu %}
+    <style>
+      .menu-grey { background:#0f172a; padding:0; box-shadow:0 2px 10px rgba(15,23,42,.25); position:sticky; top:0; z-index:1030; }
+      .menu-grey .container-fluid { padding:6px 18px; }
+      .menu-grey .navbar-brand { font-weight:700; letter-spacing:.01em; display:flex; gap:9px; align-items:center; font-size:17px; }
+      .menu-grey .navbar-brand .logo { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,#2563eb,#7c3aed);
+                                       display:grid; place-items:center; font-size:15px; }
+      .menu-grey .nav-link { color:#cbd5e1 !important; font-weight:500; padding:10px 14px !important; border-radius:9px; }
+      .menu-grey .nav-link:hover, .menu-grey .nav-link.show, .menu-grey .nav-item.activa > .nav-link { color:#fff !important; background:rgba(255,255,255,.08); }
+      .menu-grey .nav-item.activa > .nav-link { box-shadow:inset 0 -2px 0 #60a5fa; }
+      .menu-grey .dropdown-menu { border:0; border-radius:14px; padding:8px; min-width:250px; box-shadow:0 18px 40px rgba(15,23,42,.18); margin-top:6px !important; }
+      .menu-grey .dropdown-item { border-radius:9px; padding:8px 12px; font-size:14.5px; color:#1f2937; }
+      .menu-grey .dropdown-item:hover { background:#eef3ff; color:#1d4ed8; }
+      .menu-grey .dropdown-item.active { background:#1d4ed8; color:#fff; }
+      .menu-grey .usuario { display:flex; align-items:center; gap:9px; }
+      .menu-grey .avatar { width:32px; height:32px; border-radius:50%; background:#334155; color:#fff; display:grid; place-items:center; font-weight:700; font-size:13px; }
+      .menu-grey .sin-menu { color:#94a3b8; font-size:14px; padding:10px 14px; }
+    </style>
+    <nav class="navbar navbar-expand-lg navbar-dark menu-grey">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{% url 'menu_principal_presbiterio' %}"><span class="logo">⛪</span>
+              {% firstof request.session.presbiterio_nombre request.session.des_organizacion "La Grey" %}</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-label="Abrir menú">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    {% for grupo in menu %}
+                    <li class="nav-item dropdown {% if grupo.activa %}activa{% endif %}">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{ grupo.seccion }}</a>
+                        <ul class="dropdown-menu">
+                            {% for item in grupo.items %}
+                            <li><a class="dropdown-item {% if item.activo %}active{% endif %}" href="{{ item.url }}">{{ item.texto }}</a></li>
+                            {% endfor %}
+                        </ul>
+                    </li>
+                    {% empty %}
+                    {% if request.user.is_authenticated %}<li class="sin-menu">Aún no tiene módulos asignados: solicítelos al superusuario de su organización.</li>{% endif %}
+                    {% endfor %}
+                </ul>
+
+                <ul class="navbar-nav">
+                    {% if request.user.is_authenticated %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle usuario" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>
+                            {{ user.get_full_name|default:user.username }}</a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><span class="dropdown-item-text text-muted small">{{ user.username }}</span></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><form method="post" action="{% url 'logout_presbiterio' %}">{% csrf_token %}
+                                <button class="dropdown-item text-danger" type="submit">Cerrar sesión</button></form></li>
+                        </ul>
+                    </li>
+                    {% else %}
+                    <li class="nav-item"><a class="nav-link" href="{% url 'login_presbiterio' %}">Ingresar</a></li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+
+    <div class="container">
+        {# Mensajes generales. Si el módulo ya los muestra con su propio diseño (.mensajes), estos se ocultan #}
+        {% if messages %}
+        <div class="mt-3 mensajes-globales">
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}
+
+        {% endblock content %}
+    </div>
+    <style>body:has(.container .mensajes) .mensajes-globales { display:none; }</style>
+
+
+    <footer class="bg-dark text-white text-center py-3 mt-4">
+        <p>&copy; 2025 La Grey - Todos los derechos reservados</p>
+    </footer>
+</body>
+</html>

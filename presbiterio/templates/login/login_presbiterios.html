@@ -1,18 +1,45 @@
-{% extends 'presbiterio/principal_login.html' %}
-
-{% block content %}
-
-<div class="barra-superior">
-    <h1>Ingresar </h1>
-</div>
-
-<div class="cuerpo-tarjeta">
-    <form method="POST">
-    {% csrf_token %}
-    {{form.as_p}}
-    <input class='boton' type="submit" value="Ingresar">
+{% extends 'presbiterio/publico/_base.html' %}
+{% block titulo %}Ingresar · Smart Cumberland{% endblock %}
+{% block cabecera %}<small>Smart Cumberland</small><h1>Smart Cumberland</h1>
+  <div style="opacity:.9; margin-top:2px">Cuidando de buena manera</div>{% endblock %}
+{% block contenido %}
+<style>
+  .pb-main { max-width:460px; }
+  .pb-banner { min-height:170px; align-items:center; }
+  .pb-banner > div { text-align:center; }
+  .lg-clave { position:relative; }
+  .lg-clave input { padding-right:78px !important; }
+  .lg-ver { position:absolute; right:6px; top:28px; border:0; background:transparent; color:#1d4ed8; font:inherit; font-size:12px;
+            font-weight:600; cursor:pointer; padding:6px 8px; border-radius:6px; }
+  .lg-ver:hover { background:#eef3ff; }
+  .lg-pie { text-align:center; margin:16px 0 0; font-size:14px; color:#66707c; }
+  .lg-pie a { color:#1d4ed8; font-weight:600; }
+  .lg-mayus { font-size:12px; color:#b45309; margin-top:4px; }
+</style>
+<form method="POST" class="pb-card as-form" novalidate>
+  {% csrf_token %}
+  <h2>Ingresar</h2>
+  <p class="pb-sub">Use el usuario y la contraseña con los que se registró.</p>
+  {% if request.GET.motivo == "inactivo" %}<div class="as-alerta">Su sesión se cerró porque su usuario fue desactivado en la organización. Si cree que es un error, comuníquese con el superusuario de su organización.</div>{% endif %}
+  {% if request.GET.motivo == "clave" %}<div class="as-alerta" style="background:#e7f6ec; border-color:#abe0bf; color:#15803d">Su contraseña se cambió. Ingrese con la nueva.</div>{% endif %}
+  {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+  <div class="as-campos" style="grid-template-columns:1fr">
+    {% include 'presbiterio/miembro/_campo.html' with campo=form.username clase="ancho" %}
+    <div class="lg-clave">{% include 'presbiterio/miembro/_campo.html' with campo=form.password clase="ancho" %}
+      <button class="lg-ver" type="button" data-campo="{{ form.password.id_for_label }}">Mostrar</button>
+      <div class="lg-mayus" id="lg-mayus" hidden>⇪ Bloq Mayús está activado</div></div>
+  </div>
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <div class="as-pie"><button class="as-btn primario" type="submit" style="width:100%; justify-content:center">Ingresar</button></div>
+  <p class="lg-pie" style="margin-top:10px"><a href="{% url 'recuperar_contrasena' %}">¿Olvidó su contraseña?</a></p>
+  <p class="lg-pie" style="margin-top:6px">¿No tiene una cuenta? <a href="{% url 'registro_pres' %}">Regístrese</a></p>
 </form>
-    <p>¿No tienes una cuenta? <a href="{% url 'registro_pres' %}">Regístrate</a></p>
-</div>
-
-{% endblock content %}
+<script>
+  document.querySelectorAll(".lg-ver").forEach(b => b.addEventListener("click", () => {
+    const i = document.getElementById(b.dataset.campo), ver = i.type === "password";
+    i.type = ver ? "text" : "password"; b.textContent = ver ? "Ocultar" : "Mostrar";
+  }));
+  const clave = document.getElementById("{{ form.password.id_for_label }}"), aviso = document.getElementById("lg-mayus");
+  ["keyup", "keydown"].forEach(ev => clave.addEventListener(ev, e => { aviso.hidden = !(e.getModifierState && e.getModifierState("CapsLock")); }));
+</script>
+{% endblock %}

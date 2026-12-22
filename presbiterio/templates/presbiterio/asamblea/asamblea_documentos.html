@@ -1,0 +1,75 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<style>
+  .doc { max-width:900px; margin:0 auto; color:#1f2933; font-size:14px; }
+  .doc h1 { font-size:22px; margin:10px 0 2px; }
+  .doc .nota { font-size:12px; color:#66707c; }
+  .doc section { border:1px solid #d9dde3; border-radius:12px; padding:14px 16px; margin:14px 0; background:#fff; }
+  .doc h2 { font-size:17px; margin:0 0 4px; }
+  .doc .archivo { display:flex; gap:12px; align-items:center; padding:9px 4px; border-bottom:1px solid #eef0f3; }
+  .doc .archivo:last-of-type { border-bottom:0; }
+  .doc .archivo .nombre { flex:1; }
+  .doc .archivo a { font-weight:600; text-decoration:none; }
+  .doc .vacio { padding:10px 0; color:#66707c; }
+  .doc .acta { background:#f4f8ff; border:1px solid #c3d4ff; border-radius:10px; padding:10px 12px; }
+  .doc .carga { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+  .doc .carga input[type=text] { flex:1; min-width:200px; padding:7px 9px; border:1px solid #d9dde3; border-radius:8px; font:inherit; }
+  .doc .eliminar { border:0; background:none; color:#b42318; cursor:pointer; font:inherit; }
+</style>
+
+<div class="doc">
+  <div class="barra-superior">
+    <a href="{% url 'asambleas' %}">&#x1F860; Asambleas</a> ·
+    <a href="{% url 'asamblea' asamblea.id %}">{{ asamblea }}</a> ·
+    <a href="{% url 'editar-asamblea' asamblea.id %}">Editar asamblea</a>
+  </div>
+  <h1>Documentos de la asamblea</h1>
+  <p class="nota">{{ asamblea }} · Archivos permitidos: {{ docs.extensiones }} · máximo {{ docs.tamano_maximo_mb }} MB cada uno.</p>
+
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+
+  <section>
+    <h2>Acta de la asamblea</h2>
+    {% if docs.acta %}
+      <div class="archivo acta">
+        <span class="nombre">📄 <a href="{{ docs.acta.url }}" target="_blank" rel="noopener">{{ docs.acta.nombre }}</a>
+          <span class="nota"> · {{ docs.acta.tamano }} · {{ docs.acta.fecha|date:"d/m/Y H:i" }}{% if docs.acta.subido_por %} · {{ docs.acta.subido_por }}{% endif %}</span></span>
+        <form method="POST" onsubmit="return confirm('¿Eliminar el acta de la asamblea?');">{% csrf_token %}
+          <input type="hidden" name="accion" value="eliminar"><input type="hidden" name="documento" value="{{ docs.acta.id }}">
+          <button class="eliminar" type="submit">Eliminar</button></form>
+      </div>
+    {% else %}
+      <div class="vacio">Aún no se ha cargado el acta.</div>
+    {% endif %}
+    <form method="POST" enctype="multipart/form-data" class="carga"
+          {% if docs.acta %}onsubmit="return confirm('Ya hay un acta cargada. ¿Reemplazarla por el nuevo archivo?');"{% endif %}>
+      {% csrf_token %}<input type="hidden" name="accion" value="acta">
+      <input type="file" name="archivo" accept="{{ docs.acepta }}" required>
+      <input class="boton" type="submit" value="{% if docs.acta %}Reemplazar acta{% else %}Cargar acta{% endif %}">
+    </form>
+  </section>
+
+  <section>
+    <h2>Archivos de soporte <span class="nota">({{ docs.soportes|length }})</span></h2>
+    {% for d in docs.soportes %}
+      <div class="archivo">
+        <span class="nombre">📎 <a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.nombre }}</a>
+          {% if d.descripcion %}<br><span>{{ d.descripcion }}</span>{% endif %}
+          <span class="nota"> · {{ d.tamano }} · {{ d.fecha|date:"d/m/Y H:i" }}{% if d.subido_por %} · {{ d.subido_por }}{% endif %}</span></span>
+        <form method="POST" onsubmit="return confirm('¿Eliminar este archivo de soporte?');">{% csrf_token %}
+          <input type="hidden" name="accion" value="eliminar"><input type="hidden" name="documento" value="{{ d.id }}">
+          <button class="eliminar" type="submit">Eliminar</button></form>
+      </div>
+    {% empty %}
+      <div class="vacio">No hay archivos de soporte.</div>
+    {% endfor %}
+    <form method="POST" enctype="multipart/form-data" class="carga">
+      {% csrf_token %}<input type="hidden" name="accion" value="soportes">
+      <input type="text" name="descripcion" maxlength="200" placeholder="Descripción (opcional, se aplica a los archivos que cargue)">
+      <input type="file" name="archivos" accept="{{ docs.acepta }}" multiple required>
+      <input class="boton" type="submit" value="Cargar soportes">
+    </form>
+  </section>
+</div>
+{% endblock content %}

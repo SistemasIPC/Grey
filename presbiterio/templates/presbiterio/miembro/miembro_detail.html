@@ -1,0 +1,109 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+{% include 'presbiterio/miembro/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'miembro_list' %}">&#x1F860; Miembros</a></div>
+
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+
+  <div class="mb-hero">
+    <div style="display:flex; gap:16px; align-items:center">
+      <span class="mb-avatar">{{ miembro.nombre|slice:":1" }}{{ miembro.apellido|slice:":1" }}</span>
+      <div><h1>{{ miembro.nombre_completo }}</h1>
+        <span class="pill">{{ miembro.id_tipo }}</span><span class="pill">● {{ miembro.id_estado }}</span>
+        {% if miembro.presenta_informe %}<span class="pill">Presenta informe</span>{% endif %}</div>
+    </div>
+    <div class="as-acciones">
+      <a class="as-btn claro" href="{% url 'miembro_update' miembro.id %}" style="color:#1d4ed8">Editar</a>
+      <a class="as-btn borde" href="{% url 'miembro_delete' miembro.id %}">Eliminar</a>
+    </div>
+  </div>
+
+  <div class="as-card">
+    <dl class="mb-datos">
+      <div><dt>Identificación</dt><dd>{{ miembro.identificacion }}</dd></div>
+      <div><dt>Celular</dt><dd>{{ miembro.celular|default:"—" }}</dd></div>
+      <div><dt>Usuario de acceso</dt><dd>{{ miembro.id_usuario.username|default:"—" }}</dd></div>
+      {% if request.user.is_superuser %}<div><dt>Organización</dt><dd>{{ miembro.organizacion }}</dd></div>{% endif %}
+      <div><dt>Registrado</dt><dd>{{ miembro.creado|date:"d/m/Y H:i" }}</dd></div>
+    </dl>
+    {% if miembro.observacion %}<div style="margin-top:14px"><dt class="mb-sub">OBSERVACIÓN</dt><div style="margin-top:4px">{{ miembro.observacion|linebreaksbr }}</div></div>{% endif %}
+  </div>
+
+  <div class="as-card mb-sec">
+    <h2>Cargos en órganos <span class="as-chip">{{ vigentes }} vigente{{ vigentes|pluralize }}</span></h2>
+    <table class="mb-tabla">
+      <thead><tr><th>Órgano</th><th>Cargo</th><th>Estado</th><th>Desde</th><th>Hasta</th><th></th></tr></thead>
+      <tbody>
+      {% for mo in organos %}
+        <tr><td><b>{{ mo.id_organo }}</b></td><td>{{ mo.id_cargo|default:"—" }}</td><td>{{ mo.id_estado|default:"—" }}</td>
+          <td>{{ mo.fecha_inicio|date:"d/m/Y" }}</td><td>{{ mo.fecha_fin|date:"d/m/Y"|default:"—" }}</td>
+          <td>{% if mo.vigente %}<span class="as-chip abierta">Vigente</span>{% else %}<span class="as-chip cerrada">Finalizado</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="6" class="mb-sub">Sin cargos registrados.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="as-card mb-sec">
+    <h2>Asistencia a asambleas <span class="as-chip">{{ asistencias|length }}</span></h2>
+    <table class="mb-tabla">
+      <thead><tr><th>Asamblea</th><th>Fecha</th><th>Estado</th></tr></thead>
+      <tbody>
+      {% for a in asistencias %}
+        <tr><td>{% if a.id_asamblea_id %}<a href="{% url 'asamblea' a.id_asamblea_id %}">{{ a.id_asamblea }}</a>{% else %}—{% endif %}</td><td>{{ a.id_asamblea.fecha_inicio|date:"d/m/Y" }}</td><td>{{ a.id_estado }}</td></tr>
+      {% empty %}<tr><td colspan="3" class="mb-sub">Sin asistencias registradas.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="as-card mb-sec">
+    <h2>Postulaciones <span class="as-chip">{{ total_postulaciones }}</span></h2>
+    <table class="mb-tabla">
+      <thead><tr><th>Asamblea</th><th>Órgano</th><th>Cargo</th><th>Votos</th><th>Resultado</th></tr></thead>
+      <tbody>
+      {% for c in candidaturas %}
+        <tr><td>{{ c.eleccion.asamblea }}</td><td>{{ c.eleccion.organo }}</td><td>{{ c.eleccion.cargo|default:"—" }}</td>
+          <td>{% if c.eleccion.votada %}{{ c.votos }}{% else %}—{% endif %}</td>
+          <td>{% if c.elegido %}<span class="as-chip abierta">✓ Elegido</span>{% elif c.eleccion.votada %}<span class="as-chip">No elegido</span>{% else %}<span class="as-chip aviso">Pendiente</span>{% endif %}</td></tr>
+      {% endfor %}
+      {% for p in postulaciones %}
+        <tr><td>{{ p.id_asamblea }}</td><td>{{ p.id_organo }}</td><td>{{ p.id_cargo }}</td><td>{{ p.total_votos }}</td>
+          <td>{% if p.elegido %}<span class="as-chip abierta">✓ Elegido</span>{% else %}<span class="as-chip">No elegido</span>{% endif %}</td></tr>
+      {% endfor %}
+      {% if not candidaturas and not postulaciones %}<tr><td colspan="5" class="mb-sub">Sin postulaciones.</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="as-card mb-sec" id="consistorios">
+    <h2>Consistorios
+      <span>
+        <span class="as-chip">{{ consistorios.total }} consistorio{{ consistorios.total|pluralize }}</span>
+        {% if consistorios.actual %}<span class="as-chip abierta">Activo en {{ consistorios.actual.consistorio.iglesia.nombre }}</span>
+        {% else %}<span class="as-chip cerrada">Sin consistorio activo</span>{% endif %}
+      </span></h2>
+    <table class="mb-tabla">
+      <thead><tr><th>Iglesia</th><th>Desde</th><th>Hasta</th><th>Motivo de salida</th><th></th></tr></thead>
+      <tbody>{% for r in consistorios.registros %}
+        <tr><td><b>{{ r.consistorio.iglesia.nombre }}</b></td><td>{{ r.fecha_inicio|date:"d/m/Y" }}</td>
+          <td>{{ r.fecha_fin|date:"d/m/Y"|default:"—" }}</td><td>{{ r.motivo_fin|default:"—" }}</td>
+          <td>{% if r.vigente %}<span class="as-chip abierta">Activo</span>{% else %}<span class="as-chip cerrada">Anterior</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5" class="mb-sub">No ha integrado ningún consistorio.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+
+  {% if moderaciones %}
+  <div class="as-card mb-sec">
+    <h2>Moderación de iglesias</h2>
+    <table class="mb-tabla">
+      <thead><tr><th>Iglesia</th><th>Desde</th><th>Hasta</th><th></th></tr></thead>
+      <tbody>{% for m in moderaciones %}
+        <tr><td><b>{{ m.iglesia }}</b></td><td>{{ m.fecha_inicio|date:"d/m/Y" }}</td><td>{{ m.fecha_fin|date:"d/m/Y"|default:"—" }}</td>
+          <td>{% if m.vigente %}<span class="as-chip abierta">Actual</span>{% else %}<span class="as-chip cerrada">Anterior</span>{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock content %}

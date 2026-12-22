@@ -1,0 +1,21 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/actas/_estilos.html' %}
+<div class="act">
+  <div class="barra-superior">
+    <a href="{% url 'acta_list' organo.id %}">&#x1F860; Actas de {{ organo.descripcion }}</a>
+  </div>
+  <h1>{% if object %}Editar acta N.º {{ numero }}{% else %}Nueva acta N.º {{ numero }}{% endif %}</h1>
+  <p class="nota">{{ organo.descripcion }} · El número del acta es consecutivo por órgano y lo asigna el sistema.</p>
+  <section>
+    <form method="post" class="campos" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for campo in form %}
+        <p>{{ campo.label_tag }} {{ campo }} {{ campo.errors }}</p>
+      {% endfor %}
+      <input class="boton" type="submit" value="{% if object %}Guardar cambios{% else %}Crear acta{% endif %}">
+    </form>
+  </section>
+</div>
+{% endblock content %}

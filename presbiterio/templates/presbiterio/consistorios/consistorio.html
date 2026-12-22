@@ -1,0 +1,113 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/miembro/_estilos.html' %}
+<style>
+  .cs-dos { display:grid; grid-template-columns:1.3fr 1fr; gap:14px; align-items:start; }
+  .cs-busca { display:flex; gap:8px; }
+  .cs-busca input { flex:1; padding:9px 11px; border:1px solid var(--borde); border-radius:9px; font:inherit; }
+  .cs-fila { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid #eef0f3; }
+  .cs-fila:last-child { border-bottom:0; }
+  .cs-fila form { display:flex; gap:6px; align-items:center; margin:0; flex-wrap:wrap; justify-content:flex-end; }
+  .cs-fila input[type=date], .cs-fila input[type=text] { padding:6px 8px; border:1px solid var(--borde); border-radius:8px; font:inherit; font-size:13px; }
+  .cs-fila .as-btn { padding:6px 12px; font-size:13px; }
+  .cs-fila form.cs-retiro { display:none; } .cs-fila form.cs-retiro.abierto { display:flex; }
+  details.cs-nuevo summary { cursor:pointer; font-weight:700; color:var(--primario); }
+  @media (max-width: 860px) { .cs-dos { grid-template-columns:1fr; } }
+</style>
+<div class="as">
+  <div class="as-barra"><a href="{% url 'consistorios' %}">&#x1F860; Consistorios</a></div>
+  <div class="mb-hero">
+    <div><div style="font-size:12px; letter-spacing:.06em; text-transform:uppercase; opacity:.85">Consistorio</div>
+      <h1>{{ iglesia.nombre }}</h1>
+      <span class="pill">{{ vigentes|length }} anciano{{ vigentes|length|pluralize }} activo{{ vigentes|length|pluralize }}</span>
+      <span class="pill">{{ anteriores.paginator.count }} en el historial</span>
+      <span class="pill">Moderador: {% if moderacion %}{{ moderacion.moderador.nombre_completo }}{% else %}sin asignar{% endif %}</span>
+      <span class="pill">Usted gestiona como: {{ motivo }}</span></div>
+  </div>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+
+  <div class="cs-dos">
+    <div class="as-card">
+      <h2 style="margin:0 0 6px; font-size:16px">Integrantes activos</h2>
+      {% for i in vigentes %}
+        <div class="cs-fila">
+          <div><b>{{ i.miembro.nombre_completo }}</b>
+            <div class="mb-sub">{{ i.miembro.identificacion }} · {{ i.miembro.id_tipo }} · desde {{ i.fecha_inicio|date:"d/m/Y" }}</div></div>
+          <div>
+            <button class="as-btn claro" type="button" style="color:#b42318" onclick="document.getElementById('retiro-{{ i.id }}').classList.toggle('abierto')">Retirar</button>
+          </div>
+          <form method="POST" class="cs-retiro" id="retiro-{{ i.id }}" style="grid-column:1/-1"
+                onsubmit="return confirm('¿Retirar a {{ i.miembro.nombre_completo|escapejs }} del consistorio? Quedará en el historial.')">
+            {% csrf_token %}<input type="hidden" name="accion" value="retirar"><input type="hidden" name="integrante" value="{{ i.id }}">
+            <label class="mb-sub">Fecha de salida <input type="date" name="fecha" value="{{ hoy|date:'Y-m-d' }}" min="{{ i.fecha_inicio|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}" required></label>
+            <input type="text" name="motivo" maxlength="200" placeholder="Motivo (opcional)" style="flex:1; min-width:160px">
+            <button class="as-btn peligro" type="submit">Confirmar retiro</button>
+          </form>
+        </div>
+      {% empty %}
+        <p class="mb-sub">El consistorio aún no tiene integrantes. Busque ancianos del presbiterio o cree uno nuevo.</p>
+      {% endfor %}
+    </div>
+
+    <div class="as-card">
+      <h2 style="margin:0 0 6px; font-size:16px">Ingresar un anciano</h2>
+      <p class="mb-sub" style="margin-top:0">Ancianos activos del presbiterio que no están activos en ningún consistorio
+        ({{ num_disponibles }} disponible{{ num_disponibles|pluralize }}).</p>
+      <form method="GET" class="cs-busca">
+        <input type="search" name="q" value="{{ q }}" placeholder="Nombre, apellido o identificación…" autofocus>
+        <button class="as-btn primario" type="submit">Buscar</button>
+      </form>
+      {% if disponibles is not None %}
+        <div style="margin-top:8px">
+        {% for m in disponibles %}
+          <div class="cs-fila">
+            <div><b>{{ m.nombre_completo }}</b><div class="mb-sub">{{ m.identificacion }} · {{ m.id_tipo }}</div></div>
+            <form method="POST">{% csrf_token %}<input type="hidden" name="accion" value="agregar"><input type="hidden" name="miembro" value="{{ m.id }}">
+              <input type="date" name="fecha" value="{{ hoy|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}" required title="Fecha de ingreso">
+              <button class="as-btn primario" type="submit">Ingresar</button></form>
+          </div>
+        {% empty %}
+          <p class="mb-sub">No hay ancianos disponibles que coincidan con «{{ q }}».</p>
+        {% endfor %}
+        </div>
+      {% endif %}
+
+      <details class="cs-nuevo" style="margin-top:14px" {% if abrir_crear %}open{% endif %}>
+        <summary>+ Crear un anciano nuevo</summary>
+        {% if not tipo %}<div class="as-alerta">No existe el tipo de miembro «Anciano» en el catálogo.</div>{% endif %}
+        <form method="POST" class="as-form" style="margin-top:10px" novalidate>
+          {% csrf_token %}<input type="hidden" name="accion" value="crear">
+          {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+          <div class="as-campos">
+            {% include 'presbiterio/miembro/_campo.html' with campo=form.nombre %}
+            {% include 'presbiterio/miembro/_campo.html' with campo=form.apellido %}
+            {% include 'presbiterio/miembro/_campo.html' with campo=form.identificacion %}
+            {% include 'presbiterio/miembro/_campo.html' with campo=form.celular %}
+            {% include 'presbiterio/miembro/_campo.html' with campo=form.correo clase="ancho" %}
+            {% include 'presbiterio/miembro/_campo.html' with campo=form.usuario clase="ancho" %}
+            {% include 'presbiterio/miembro/_campo.html' with campo=form.password1 %}
+            {% include 'presbiterio/miembro/_campo.html' with campo=form.password2 %}
+            <div class="as-campo"><label for="fecha-nuevo">Fecha de ingreso</label>
+              <input id="fecha-nuevo" type="date" name="fecha" value="{% if request.POST.fecha %}{{ request.POST.fecha }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}" max="{{ hoy|date:'Y-m-d' }}"></div>
+          </div>
+          <p class="mb-sub">Se crea como <b>{{ tipo|default:"Anciano" }}</b> activo del presbiterio, con su usuario de acceso, y queda en este consistorio.</p>
+          <div class="as-pie"><button class="as-btn primario" type="submit">Crear e ingresar</button></div>
+        </form>
+      </details>
+    </div>
+  </div>
+
+  <div class="as-card mb-sec">
+    <h2>Historial del consistorio <span class="as-chip">{{ anteriores.paginator.count }}</span></h2>
+    <table class="mb-tabla">
+      <thead><tr><th>Miembro</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Retirado por</th></tr></thead>
+      <tbody>{% for i in anteriores %}
+        <tr><td><b>{{ i.miembro.nombre_completo }}</b><div class="mb-sub">{{ i.miembro.identificacion }}</div></td>
+          <td>{{ i.fecha_inicio|date:"d/m/Y" }}</td><td>{{ i.fecha_fin|date:"d/m/Y" }}</td><td>{{ i.motivo_fin|default:"—" }}</td>
+          <td>{{ i.finalizado_por.get_full_name|default:i.finalizado_por.username|default:"—" }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="mb-sub">Aún no hay integrantes anteriores.</td></tr>{% endfor %}</tbody>
+    </table>
+    {% include 'presbiterio/_paginador.html' with pagina=anteriores %}
+  </div>
+</div>
+{% endblock content %}

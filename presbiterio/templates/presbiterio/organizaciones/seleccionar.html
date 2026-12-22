@@ -1,0 +1,45 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/organizaciones/_estilos.html' %}
+<style>
+  .sel-org { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
+  .sel-org form { margin:0; }
+  .sel-org button { width:100%; text-align:left; border:1px solid var(--borde); background:#fff; border-radius:14px; padding:14px 16px;
+                    cursor:pointer; display:flex; flex-direction:column; gap:4px; font:inherit; transition:.15s; }
+  .sel-org button:hover { border-color:var(--primario); box-shadow:0 6px 18px rgba(29,78,216,.12); transform:translateY(-1px); }
+  .sel-org button.actual { border-color:var(--primario); background:#eef3ff; }
+  .sel-org b { font-size:15px; } .sel-org small { color:#66707c; font-size:12.5px; }
+  .sel-grupo { margin:18px 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--tenue); font-weight:700; }
+</style>
+<div class="as">
+  {% include 'presbiterio/organizaciones/_barra.html' %}
+  <div class="as-cab">
+    <div><h1>¿En qué organización va a trabajar?</h1>
+      <div class="sub">Como superusuario del sistema puede trabajar en cualquier organización activa, con todos sus módulos.
+        {% if siguiente %}Después volverá a la página que intentaba abrir.{% endif %}</div></div>
+    {% if actual %}<form method="POST">{% csrf_token %}<input type="hidden" name="accion" value="salir">
+      <button class="as-btn claro" type="submit">Salir de {{ request.session.presbiterio_nombre }}</button></form>{% endif %}
+  </div>
+  <form method="GET" class="as-filtros">
+    <label class="texto">Buscar<input type="search" name="q" value="{{ q }}" placeholder="Nombre o código…" autofocus></label>
+    {% if siguiente %}<input type="hidden" name="siguiente" value="{{ siguiente }}">{% endif %}
+    <button class="as-btn primario" type="submit">Buscar</button>
+  </form>
+  {% for etiqueta, orgs in grupos %}
+    <div class="sel-grupo">{{ etiqueta }}</div>
+    <div class="sel-org">
+      {% for o in orgs %}
+        <form method="POST">{% csrf_token %}<input type="hidden" name="organizacion" value="{{ o.id }}">
+          <input type="hidden" name="siguiente" value="{{ siguiente }}">
+          <button type="submit" class="{% if o.id == actual %}actual{% endif %}">
+            <b>{{ o.nombre }}</b>
+            <small><span class="og-codigo" style="font-size:11px">{{ o.codigo }}</span>{% if o.organizacion_padre %} · {{ o.organizacion_padre.nombre }}{% endif %}</small>
+            {% if o.id == actual %}<small style="color:#1d4ed8; font-weight:600">✓ Trabajando aquí</small>{% endif %}
+          </button></form>
+      {% endfor %}
+    </div>
+  {% empty %}
+    <div class="as-card as-vacio">No hay organizaciones activas{% if q %} que coincidan con «{{ q }}»{% endif %}.</div>
+  {% endfor %}
+</div>
+{% endblock content %}

@@ -1,0 +1,63 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/organizaciones/_estilos.html' %}
+<div class="as" style="max-width:860px">
+  {% if object %}{% url 'organizacion' object.pk as v %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=v volver_texto=object.nombre %}
+  {% else %}{% include 'presbiterio/organizaciones/_barra.html' %}{% endif %}
+  <div class="as-cab">
+    <div><h1>{% if object %}Editar organización{% else %}Nueva organización{% endif %}</h1>
+      <div class="sub">{% if object %}{{ object.get_tipo_display }} · código <span class="og-codigo">{{ object.codigo }}</span>{% else %}El código y el token se generan automáticamente.{% endif %}</div></div>
+  </div>
+
+  <form method="POST" class="as-card as-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    <fieldset>
+      <legend>Tipo y dependencia</legend>
+      <div class="as-campos">
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.tipo %}
+        <div id="campo-padre">{% include 'presbiterio/miembro/_campo.html' with campo=form.organizacion_padre %}</div>
+      </div>
+      <p class="ayuda" id="aviso-carpetas" style="color:#66707c; margin:8px 0 0" hidden>
+        📁 Al crear la organización se generarán <b>media/presbiterios/&lt;código&gt;/</b> (img y css, cada una con reportes, logos y banner)
+        y la plantilla <b>base/templates/plantillas/presbiterio_&lt;código&gt;</b>.
+        {% if not plantilla_general %}<br><span style="color:#b42318">⚠ No se encontró <b>plantilla_general</b>: la organización se guardará, pero su plantilla no podrá crearse.</span>{% endif %}
+      </p>
+    </fieldset>
+    <fieldset>
+      <legend>Datos</legend>
+      <div class="as-campos">
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.nombre clase="ancho" %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.descripcion clase="ancho" %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.direccion clase="ancho" %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.telefono %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.correo %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.activo clase="ancho" %}
+      </div>
+    </fieldset>
+    <div class="as-pie">
+      <a class="as-btn claro" href="{% if object %}{% url 'organizacion' object.pk %}{% else %}{% url 'organizaciones' %}{% endif %}">Cancelar</a>
+      <button class="as-btn primario" type="submit">{% if object %}Guardar cambios{% else %}Crear organización{% endif %}</button>
+    </div>
+  </form>
+</div>
+{{ padres|json_script:"padres-validos" }}
+<script>
+(function () {
+  const tipo = document.getElementById("id_tipo"), padre = document.getElementById("id_organizacion_padre");
+  const campo = document.getElementById("campo-padre"), aviso = document.getElementById("aviso-carpetas");
+  const padres = JSON.parse(document.getElementById("padres-validos").textContent);
+  const esNueva = {{ object|yesno:"false,true" }};
+  function actualizar() {
+    const t = tipo.value, actual = padre.value, opciones = padres[t] || [];
+    campo.hidden = t === "G";
+    aviso.hidden = !esNueva;
+    padre.innerHTML = '<option value="">— Seleccione —</option>' +
+      opciones.map(o => `<option value="${o.id}">${o.nombre.replace(/</g, "&lt;")}</option>`).join("");
+    if (opciones.some(o => String(o.id) === actual)) padre.value = actual;
+  }
+  tipo.addEventListener("change", actualizar);
+  actualizar();
+})();
+</script>
+{% endblock content %}

@@ -1,0 +1,42 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1150px">
+  <div class="barra-superior"><a href="{% url 'reportes_historial' %}">&#x1F860; Reportes de historial</a></div>
+  <h1>Reporte de órganos</h1>
+  {% include 'presbiterio/reportes/_base.html' %}
+  <form method="get" class="rep-filtros">
+    <label>Estado<select name="estado">
+      <option value="activo" {% if estado_sel == 'activo' %}selected{% endif %}>Activos</option>
+      <option value="" {% if estado_sel == '' %}selected{% endif %}>Todos</option>
+      {% for e in estados %}<option value="{{ e.id }}" {% if estado_sel == e.id|stringformat:"s" %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+    <label class="texto">Órgano<input type="search" name="q" value="{{ f.q }}"></label>
+    <input class="boton" type="submit" value="Buscar"> <a href="{% url 'reporte_organos' %}">Limpiar</a>
+  </form>
+  <p class="rep-total">{{ pagina.paginator.count }} órgano{{ pagina.paginator.count|pluralize }}</p>
+  {% for o in organos %}
+    <section>
+      <div class="acciones" style="justify-content:space-between">
+        <h2>{{ o.descripcion }} <span class="nota">· {{ o.id_tipo|default:"" }} · {{ o.id_estado|default:"" }}</span></h2>
+        <span><span class="chip">{{ o.vigentes|length }} miembro{{ o.vigentes|length|pluralize }}</span> <span class="chip">{{ o.actas|length }} acta{{ o.actas|length|pluralize }}</span></span>
+      </div>
+      <details><summary>Ver miembros</summary>
+        <table class="rep-sub"><thead><tr><th>Miembro</th><th>Tipo</th><th>Cargo</th><th>Período</th></tr></thead><tbody>
+        {% for mo in o.vigentes %}<tr><td>{{ mo.id_miembro.nombre_completo }}</td><td>{{ mo.id_miembro.id_tipo }}</td>
+            <td>{{ mo.id_cargo|default:"—" }}</td><td>{{ mo.fecha_inicio|date:"d/m/Y" }} – {{ mo.fecha_fin|date:"d/m/Y"|default:"sin fecha de fin" }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="nota">Sin miembros vigentes.</td></tr>{% endfor %}
+        </tbody></table>
+      </details>
+      <details><summary>Ver actas</summary>
+        <table class="rep-sub"><thead><tr><th>N.º</th><th>Fecha</th><th>Título</th><th>Estado</th><th>Archivos</th></tr></thead><tbody>
+        {% for a in o.actas %}<tr><td>{{ a.numero }}</td><td>{{ a.fecha|date:"d/m/Y" }}</td>
+            <td><b>{{ a.titulo }}</b>{% if a.asunto %}<br><span class="nota">{{ a.asunto|truncatechars:120 }}</span>{% endif %}</td>
+            <td>{% if a.confirmada %}<span class="chip ok">Confirmada</span>{% else %}<span class="chip">Borrador</span>{% endif %}</td>
+            <td>{% for ar in a.archivos.all %}<div>{% if ar.principal %}📄 <b>Acta:</b>{% else %}📎{% endif %} <a href="{% url 'reporte_acta_archivo' ar.id %}" target="_blank" rel="noopener">{{ ar.nombre_original|default:ar.archivo.name }}</a></div>{% empty %}<span class="nota">Sin archivos</span>{% endfor %}</td></tr>
+        {% empty %}<tr><td colspan="5" class="nota">Sin actas.</td></tr>{% endfor %}
+        </tbody></table>
+      </details>
+    </section>
+  {% empty %}<section class="nota">No hay órganos con esos criterios.</section>{% endfor %}
+</div>
+{% include 'presbiterio/_paginador.html' with pagina=pagina %}
+{% endblock content %}

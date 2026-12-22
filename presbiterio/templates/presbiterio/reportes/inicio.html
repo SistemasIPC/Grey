@@ -1,0 +1,15 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/reportes/_base.html' %}
+<div class="act">
+  <h1>Reportes de historial</h1>
+  <div class="grid" style="margin-top:12px">
+    <a class="tarjeta" href="{% url 'reporte_asambleas' %}"><h2>Asambleas</h2><div class="nota">Por fecha, número, descripción o estado. Asistentes, acta, soportes e informes.</div></a>
+    <a class="tarjeta" href="{% url 'reporte_asistentes' %}"><h2>Asistentes</h2><div class="nota">Por nombre, apellido o tipo de miembro. Asambleas, sesiones y votaciones.</div></a>
+    <a class="tarjeta" href="{% url 'reporte_mociones' %}"><h2>Mociones</h2><div class="nota">Por número de asamblea, descripción, clase y resultado.</div></a>
+    <a class="tarjeta" href="{% url 'reporte_organos' %}"><h2>Órganos</h2><div class="nota">Órganos activos, sus miembros con cargo y sus actas.</div></a>
+    <a class="tarjeta" href="{% url 'reporte_postulaciones' %}"><h2>Postulaciones</h2><div class="nota">Postulados y elegidos de cada asamblea, por órgano y cargo.</div></a>
+    {% if ve_moderadores %}<a class="tarjeta" href="{% url 'reporte_moderadores' %}"><h2>Moderadores</h2><div class="nota">Seguimiento de los moderadores de iglesias (comité de evangelismo).</div></a>{% endif %}
+  </div>
+</div>
+{% endblock content %}

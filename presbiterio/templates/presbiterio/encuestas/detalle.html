@@ -1,0 +1,49 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/encuestas/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'encuestas_lista' %}">&#x1F860; Encuestas</a></div>
+  <div class="as-cab"><div><h1>{{ e.titulo }}</h1>
+    <div class="sub"><span class="as-chip">{{ e.codigo }}</span> · {{ destino }} · {{ e.get_audiencia_display }}{% if e.anonima %} · Anónima{% endif %} · <b>{{ estado }}</b></div></div>
+    <a class="as-btn primario" href="{% url 'encuesta_resultados' e.id %}">📊 Resultados ({{ n_resp }})</a></div>
+  <div class="ev-grid2">
+    <div>
+      <div class="as-card">
+        <h3>Enlace público</h3>
+        {% if motivo %}<div class="as-alerta" style="margin-top:0">Ahora no se puede responder: {{ motivo }}</div>{% endif %}
+        <div class="ev-enlace"><input id="enlace" value="{{ enlace }}" readonly onclick="this.select()">
+          <button class="as-btn claro" type="button" onclick="navigator.clipboard.writeText(document.getElementById('enlace').value); this.textContent='✔ Copiado'">Copiar</button>
+          <a class="as-btn claro" href="{{ enlace }}" target="_blank">Abrir</a></div>
+        <p class="as-meta" style="margin-top:8px">
+          {% if e.audiencia == 'P' %}Pública: cualquier persona con el enlace responde, sin identificarse (una vez por navegador).
+          {% elif e.audiencia == 'R' %}Privada: solo responden los {{ e.get_ambito_display|lower }}{% if e.ambito == 'G' %} (miembros de la organización){% else %} ({{ destino }}){% endif %}, identificándose con su número de identificación.
+          {% else %}Mixta: los miembros del grupo se identifican; cualquier otra persona responde como público.{% endif %}</p>
+        {% if puede_invitar %}
+        <div style="margin-top:10px"><a class="as-btn primario" href="{% url 'mensaje_nuevo' %}?encuesta={{ e.id }}">✉️ Enviar invitación (correo / WhatsApp)</a></div>
+        {% if mensajes_enviados %}<p class="as-meta" style="margin-top:8px">Invitaciones enviadas:
+          {% for m in mensajes_enviados %}<a href="{% url 'mensaje_detalle' m.id %}">{{ m.creado|date:"d/m H:i" }} · {{ m.destinatarios_descripcion|truncatechars:40 }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+        {% endif %}
+      </div>
+      <div class="as-card" style="margin-top:14px"><h3>Preguntas ({{ preguntas|length }})</h3>
+        <ol class="ev-lista-simple">{% for p in preguntas %}<li><b>{{ p.texto }}</b> <span class="as-meta">· {{ p.get_tipo_display }}{% if p.tipo == 'E' %} 1–{{ p.escala_max }}{% endif %}{% if not p.obligatoria %} · opcional{% endif %}</span>
+          {% if p.opciones %}<div class="as-meta">{{ p.opciones|join:" · " }}</div>{% endif %}</li>
+        {% empty %}<li class="as-meta">Sin preguntas todavía.</li>{% endfor %}</ol></div>
+    </div>
+    <div class="as-card">
+      <h3>Datos</h3>
+      {% if e.descripcion %}<p style="white-space:pre-line; margin-top:0">{{ e.descripcion }}</p>{% endif %}
+      <p class="as-meta">Abre: {{ e.abre|date:"d/m/Y H:i"|default:"al publicar" }} · Cierra: {{ e.cierra|date:"d/m/Y H:i"|default:"al cerrarla a mano" }}<br>
+        Resultados visibles para los participantes: {{ e.resultados_participantes|yesno:"sí,no" }}<br>
+        Creada el {{ e.creado|date:"d/m/Y H:i" }}{% if e.creado_por %} por {{ e.creado_por.get_full_name|default:e.creado_por.username }}{% endif %}</p>
+      <form method="post" class="as-pie" style="flex-wrap:wrap; justify-content:flex-start">{% csrf_token %}
+        <a class="as-btn claro" href="{% url 'encuesta_editar' e.id %}">✏️ Editar</a>
+        {% if e.estado == 'B' %}<button class="as-btn primario" name="accion" value="publicar">Publicar</button>
+        {% elif e.estado == 'P' %}<button class="as-btn claro" name="accion" value="cerrar">Cerrar encuesta</button>
+        {% else %}<button class="as-btn claro" name="accion" value="reabrir">Reabrir</button>{% endif %}
+        <button class="as-btn claro" name="accion" value="duplicar">📋 Duplicar</button>
+        <button class="as-btn claro" name="accion" value="eliminar" onclick="return confirm('¿Eliminar la encuesta{% if n_resp %} y sus {{ n_resp }} respuestas{% endif %}? No se puede deshacer.')">🗑 Eliminar</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock content %}

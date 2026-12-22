@@ -1,0 +1,15 @@
+<div class="as-barra"><a href="{% url 'eventos_lista' %}">&#x1F860; Eventos</a></div>
+<div class="as-cab">
+  <div style="display:flex; gap:14px; align-items:center">
+    {% if evento.imagen %}<img class="ev-portada" src="{{ evento.imagen.url }}" alt="" style="width:64px;height:64px">{% endif %}
+    <div><h1>{{ evento.nombre }}</h1>
+      <div class="sub"><span class="as-chip" title="Código del evento">{{ evento.codigo }}</span> · Evento general {{ evento.general.codigo }} · {{ evento.general.tipo }} · {{ evento.general.organo.descripcion }} ·
+        {{ evento.fecha_inicio|date:"d/m/Y" }}{% if evento.fecha_fin != evento.fecha_inicio %} – {{ evento.fecha_fin|date:"d/m/Y" }}{% endif %}
+        {% if estado %}· <b>{{ estado }}</b>{% endif %}</div></div></div>
+</div>
+<nav class="ev-nav">
+  <a href="{% url 'evento_detalle' evento.id %}" class="{% if tab == 'ficha' %}actual{% endif %}">Ficha</a>
+  <a href="{% url 'evento_dashboard' evento.id %}" class="{% if tab == 'dashboard' %}actual{% endif %}">📊 Dashboard</a>
+  <a href="{% url 'evento_panel' evento.id %}" class="{% if tab == 'panel' %}actual{% endif %}">✅ Panel de check-in</a>
+  <a href="{% url 'evento_pantalla' evento.id %}" target="_blank">🖥️ Pantalla</a>
+</nav>

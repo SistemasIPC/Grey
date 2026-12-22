@@ -1,0 +1,192 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+{% include 'presbiterio/postulaciones/_estilos.html' %}
+<style>
+  .inf-tabs { display:flex; gap:4px; border-bottom:2px solid var(--borde); margin:4px 0 14px; }
+  .inf-tab { border:0; background:none; padding:10px 18px; font:inherit; font-weight:600; color:var(--tenue); cursor:pointer;
+             border-bottom:3px solid transparent; margin-bottom:-2px; }
+  .inf-tab.actual { color:var(--primario); border-bottom-color:var(--primario); }
+  .inf-tab .n { font-size:12px; background:var(--suave); border-radius:999px; padding:1px 8px; margin-left:6px; }
+  .inf-filtro { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .inf-filtro input[type=search] { flex:1; min-width:220px; padding:8px 10px; border:1px solid var(--borde); border-radius:8px; font:inherit; }
+  .inf-informe { border:1px solid var(--borde); border-radius:12px; padding:10px 12px; margin:8px 0; }
+  .inf-informe.activa { border:2px solid var(--primario); background:#f4f8ff; }
+  .inf-archivos { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .inf-archivo { display:inline-flex; gap:6px; align-items:center; border:1px solid var(--borde); border-radius:8px; padding:4px 8px; background:#fff; font-size:13px; }
+  .inf-archivo a { text-decoration:none; }
+  .inf-archivo button { border:0; background:none; color:var(--peligro); cursor:pointer; font-size:15px; padding:0 2px; }
+  .inf-nuevo { display:grid; grid-template-columns:1fr 1.3fr auto; gap:8px; margin-top:8px; align-items:center; }
+  .inf-nuevo input[type=text] { padding:7px 9px; border:1px solid var(--borde); border-radius:8px; font:inherit; }
+  .inf-nuevo input[type=file], .inf-mas input[type=file] { font-size:13px; }
+  .inf-mas { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pos-chip.no { background:#fdecec; border-color:#f3b4b4; color:var(--peligro); font-weight:600; }
+  @media (max-width: 760px) { .inf-nuevo { grid-template-columns:1fr; } }
+</style>
+
+<div class="pos">
+  <div class="barra-superior"><a href="{% url 'tablero_asamblea' %}">&#x1F860; Tablero de la asamblea</a></div>
+  <div class="pos-cabecera">
+    <div>
+      <h1>Recibir informes</h1>
+      <div class="pos-sub">{{ asamblea }} · Cargue los informes de órganos y miembros, y reciba el que se va a votar.</div>
+    </div>
+  </div>
+
+  <div id="inf-avisos"></div>
+  <div class="inf-tabs" role="tablist">
+    <button type="button" class="inf-tab actual" data-tab="organos" role="tab">Órganos <span class="n" id="n-organos">0</span></button>
+    <button type="button" class="inf-tab" data-tab="miembros" role="tab">Miembros <span class="n" id="n-miembros">0</span></button>
+  </div>
+  <div class="inf-filtro">
+    <input type="search" id="inf-buscar" placeholder="Buscar por nombre…">
+    <label><input type="checkbox" id="inf-solo"> Solo con informes</label>
+  </div>
+  <div id="inf-lista"></div>
+</div>
+<div class="pos-toast" id="pos-toast"></div>
+
+{{ datos|json_script:"inf-datos" }}
+<script>
+(function () {
+  const CSRF = "{{ csrf_token }}";
+  const URL_ACCION = "{% url 'informe_accion' asamblea.id 'ACCION' %}";
+  let datos = JSON.parse(document.getElementById("inf-datos").textContent);
+  let pestana = "organos";
+  const $ = id => document.getElementById(id);
+  const crear = (tag, props = {}, ...hijos) => {
+    const n = Object.assign(document.createElement(tag), props);
+    hijos.flat().forEach(h => h != null && h !== false && n.append(h));
+    return n;
+  };
+  const norm = t => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  let tTimer;
+  function toast(texto, error) {
+    const t = $("pos-toast");
+    t.textContent = texto; t.className = "pos-toast visible" + (error ? " error" : "");
+    clearTimeout(tTimer); tTimer = setTimeout(() => t.className = "pos-toast", 4500);
+  }
+  const ACEPTA = () => datos.extensiones.map(e => "." + e).join(",");
+
+  async function accion(nombre, campos, archivos, confirmar) {
+    if (confirmar && !confirm(confirmar)) return false;
+    const fd = new FormData();
+    Object.entries(campos || {}).forEach(([k, v]) => fd.append(k, v));
+    (archivos || []).forEach(f => fd.append("archivos", f));
+    try {
+      const r = await fetch(URL_ACCION.replace("ACCION", nombre), {method: "POST", headers: {"X-CSRFToken": CSRF}, body: fd});
+      const j = await r.json().catch(() => ({message: r.status === 413 ? "Los archivos son demasiado grandes." : "Error del servidor (" + r.status + ")"}));
+      if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo completar la acción");
+      datos = j; pintar(); toast(j.message); return true;
+    } catch (e) { toast(e.message, true); return false; }
+  }
+
+  function estado(i) {
+    if (i.votada) return crear("span", {className: "pos-chip " + (i.aprobada ? "ok" : "no"), textContent: i.aprobada ? "Aprobado" : "No aprobado"});
+    if (i.en_votacion) return crear("span", {className: "pos-chip activa", textContent: "● EN VOTACIÓN"});
+    if (i.activa) return crear("span", {className: "pos-chip activa", textContent: "● EN RECEPCIÓN"});
+    return crear("span", {className: "pos-chip", textContent: "Cargado"});
+  }
+
+  function bloqueInforme(i) {
+    const archivos = i.archivos.map(a => crear("span", {className: "inf-archivo"},
+      crear("a", {href: a.url, target: "_blank", rel: "noopener", textContent: "📄 " + a.nombre}),
+      crear("span", {className: "pos-sub", textContent: a.tamano}),
+      datos.editable && i.editable && i.archivos.length > 1 ? (() => {
+        const b = crear("button", {type: "button", title: "Quitar archivo", textContent: "×"});
+        b.addEventListener("click", () => accion("quitar_archivo", {archivo: a.id}, null, `¿Quitar el archivo «${a.nombre}»?`));
+        return b;
+      })() : null));
+
+    const botones = [];
+    if (datos.editable && !i.votada) {
+      if (i.activa) {
+        const b = crear("button", {type: "button", className: "pos-btn secundario", textContent: "Desactivar recepción", disabled: i.en_votacion});
+        b.addEventListener("click", () => accion("desactivar", {informe: i.id}));
+        botones.push(b);
+      } else {
+        // con al menos un archivo se puede recibir y habilitar la votación
+        const b = crear("button", {type: "button", className: "pos-btn primario", textContent: "Recibir y activar votación",
+                                   disabled: !i.archivos.length || datos.votacion_abierta || !datos.sesion_en_curso || !datos.quorum});
+        b.title = !datos.sesion_en_curso ? "Requiere una sesión en curso" : !datos.quorum ? "La sesión no tiene quórum"
+                : datos.votacion_abierta ? "Hay una votación abierta" : "";
+        b.addEventListener("click", () => accion("activar", {informe: i.id}, null,
+          `¿Recibir «${i.nombre}»? Quedará en recepción en el tablero para habilitar su votación.`));
+        botones.push(b);
+      }
+      if (i.puede_eliminar) {
+        const b = crear("button", {type: "button", className: "pos-btn peligro", textContent: "Eliminar"});
+        b.addEventListener("click", () => accion("eliminar", {informe: i.id}, null, `¿Eliminar «${i.nombre}» y sus archivos?`));
+        botones.push(b);
+      }
+    }
+    let mas = null;
+    if (datos.editable && i.editable) {
+      const f = crear("input", {type: "file", multiple: true, accept: ACEPTA()});
+      const b = crear("button", {type: "button", className: "pos-btn secundario", textContent: "Agregar archivos"});
+      b.addEventListener("click", async () => {
+        if (!f.files.length) { toast("Seleccione los archivos a agregar.", true); return; }
+        b.disabled = true; await accion("archivos", {informe: i.id}, [...f.files]); b.disabled = false;
+      });
+      mas = crear("div", {className: "inf-mas"}, f, b);
+    }
+    return crear("div", {className: "inf-informe" + (i.activa ? " activa" : "")},
+      crear("div", {className: "pos-el-cab"},
+        crear("b", {textContent: i.titulo || "Informe"}),
+        crear("div", {className: "pos-chips"}, estado(i), botones)),
+      crear("div", {className: "inf-archivos"}, archivos),
+      i.votada ? crear("div", {className: "pos-sub", textContent: i.resultado}) : null,
+      mas);
+  }
+
+  function formularioNuevo(tipo, p) {
+    const titulo = crear("input", {type: "text", placeholder: "Título del informe (opcional)", maxLength: 200});
+    const f = crear("input", {type: "file", multiple: true, accept: ACEPTA()});
+    const b = crear("button", {type: "button", className: "pos-btn secundario", textContent: "Cargar informe"});
+    b.addEventListener("click", async () => {
+      if (!f.files.length) { toast("Seleccione al menos un archivo del informe.", true); return; }
+      b.disabled = true;
+      await accion("crear", {tipo, presentador: p.id, titulo: titulo.value}, [...f.files]);
+      b.disabled = false;
+    });
+    return crear("div", {className: "inf-nuevo"}, titulo, f, b);
+  }
+
+  function tarjeta(tipo, p) {
+    return crear("section", {className: "pos-organo"},
+      crear("div", {className: "pos-org-cab"},
+        crear("div", {}, crear("h2", {textContent: p.nombre}), crear("div", {className: "pos-sub", textContent: p.detalle})),
+        crear("span", {className: "pos-chip " + (p.informes.length ? "fuerte" : ""),
+                       textContent: p.informes.length ? `${p.informes.length} informe${p.informes.length === 1 ? "" : "s"}` : "Sin informes"})),
+      crear("div", {className: "pos-cuerpo"},
+        p.informes.map(bloqueInforme),
+        datos.editable ? formularioNuevo(tipo === "organos" ? "organo" : "miembro", p) : null));
+  }
+
+  function pintar() {
+    const avisos = [];
+    if (!datos.editable) avisos.push(crear("div", {className: "pos-aviso", textContent: "La asamblea está cerrada: solo consulta."}));
+    else if (!datos.sesion_en_curso || !datos.quorum)
+      avisos.push(crear("div", {className: "pos-aviso", textContent: "Puede cargar informes; para recibir uno y votarlo debe haber una sesión en curso con quórum."}));
+    if (datos.activo) avisos.push(crear("div", {className: "pos-listo", textContent: `En recepción: ${datos.activo.nombre}. Habilite su votación en el tablero de la asamblea.`}));
+    avisos.push(crear("div", {className: "pos-sub", style: "margin-bottom:8px",
+      textContent: `Archivos permitidos: ${datos.extensiones.join(", ")} · máximo ${datos.tamano_maximo_mb} MB cada uno.`}));
+    $("inf-avisos").replaceChildren(...avisos);
+    const cuenta = lista => lista.reduce((s, p) => s + p.informes.length, 0);
+    $("n-organos").textContent = cuenta(datos.organos);
+    $("n-miembros").textContent = cuenta(datos.miembros);
+    document.querySelectorAll(".inf-tab").forEach(t => t.classList.toggle("actual", t.dataset.tab === pestana));
+    const q = norm($("inf-buscar").value), solo = $("inf-solo").checked;
+    const lista = datos[pestana].filter(p => (!q || norm(p.nombre).includes(q)) && (!solo || p.informes.length));
+    $("inf-lista").replaceChildren(...(lista.length ? lista.map(p => tarjeta(pestana, p))
+      : [crear("div", {className: "pos-vacio", textContent: pestana === "organos"
+          ? "No hay órganos para mostrar." : "No hay miembros para mostrar (ministros o con «presenta informe» marcado)."})]));
+  }
+
+  document.querySelectorAll(".inf-tab").forEach(t => t.addEventListener("click", () => { pestana = t.dataset.tab; pintar(); }));
+  $("inf-buscar").addEventListener("input", pintar);
+  $("inf-solo").addEventListener("change", pintar);
+  pintar();
+})();
+</script>
+{% endblock content %}

@@ -1,0 +1,15 @@
+{% extends 'principal_sin_menu.html' %}
+
+{% block content %}
+
+
+
+  <p>
+     <h3> Registro realizado correctamente, espera que el administrador del presbiterio habilite el acceso</h3>
+  </p>
+
+                            <form method="post" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button  class="btn btn-danger" type="submit">Iniciar</button>
+                            </form>
+{% endblock content %}

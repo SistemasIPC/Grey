@@ -1,0 +1,24 @@
+{% include 'presbiterio/actas/_estilos.html' %}
+<style>
+  .rep-nav { display:flex; gap:4px; border-bottom:2px solid #d9dde3; margin:6px 0 14px; flex-wrap:wrap; }
+  .rep-nav a { padding:9px 14px; text-decoration:none; color:#66707c; font-weight:600; border-bottom:3px solid transparent; margin-bottom:-2px; }
+  .rep-nav a.actual { color:#1d4ed8; border-bottom-color:#1d4ed8; }
+  .rep-filtros { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; background:#f5f7fa; border:1px solid #d9dde3; border-radius:12px; padding:12px; }
+  .rep-filtros label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:#66707c; }
+  .rep-filtros input, .rep-filtros select { padding:7px 9px; border:1px solid #d9dde3; border-radius:8px; font:inherit; min-width:130px; }
+  .rep-filtros .texto { flex:1; min-width:220px; }
+  .rep-total { margin:10px 2px; font-size:13px; color:#66707c; }
+  .act details summary { cursor:pointer; color:#1d4ed8; font-weight:600; }
+  .act details[open] summary { margin-bottom:6px; }
+  .rep-lista { margin:4px 0 0; padding-left:18px; }
+  .rep-sub { margin:6px 0 0; font-size:13px; }
+  .rep-sub td, .rep-sub th { padding:4px 6px; }
+</style>
+<div class="rep-nav">
+  <a href="{% url 'reporte_asambleas' %}" class="{% if reporte_activo == 'asambleas' %}actual{% endif %}">Asambleas</a>
+  <a href="{% url 'reporte_asistentes' %}" class="{% if reporte_activo == 'asistentes' %}actual{% endif %}">Asistentes</a>
+  <a href="{% url 'reporte_mociones' %}" class="{% if reporte_activo == 'mociones' %}actual{% endif %}">Mociones</a>
+  <a href="{% url 'reporte_organos' %}" class="{% if reporte_activo == 'organos' %}actual{% endif %}">Órganos</a>
+  <a href="{% url 'reporte_postulaciones' %}" class="{% if reporte_activo == 'postulaciones' %}actual{% endif %}">Postulaciones</a>
+  {% if ve_moderadores %}<a href="{% url 'reporte_moderadores' %}" class="{% if reporte_activo == 'moderadores' %}actual{% endif %}">Moderadores</a>{% endif %}
+</div>

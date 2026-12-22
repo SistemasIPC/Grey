@@ -1,0 +1,20 @@
+{% extends publico|yesno:"presbiterio/publico/_base.html,presbiterio/principal.html" %}
+{% block titulo %}Resultados · {{ e.titulo }}{% endblock %}
+{% block cabecera %}<small>{{ org.nombre }}</small><h1>Resultados: {{ e.titulo }}</h1>{% endblock %}
+{% block contenido %}
+{% include 'presbiterio/encuestas/_estilos.html' %}
+<div class="as">{% include 'presbiterio/encuestas/_graficas.html' %}</div>
+{% endblock %}
+{% block content %}
+{% include 'presbiterio/encuestas/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% if gestiona %}{% url 'encuesta_detalle' e.id %}{% else %}{% url 'encuestas_lista' %}{% endif %}">&#x1F860; Volver</a></div>
+  <div class="as-cab"><div><h1>Resultados: {{ e.titulo }}</h1>
+    <div class="sub"><span class="as-chip">{{ e.codigo }}</span> · {{ destino }} · {{ estado }}{% if e.anonima %} · Anónima{% endif %}</div></div>
+    <a class="as-btn claro" href="?formato=csv">⬇ Exportar CSV (Excel)</a></div>
+  {% if e.audiencia == 'M' %}<nav class="ev-nav"><a href="?" class="{% if not quienes %}actual{% endif %}">Todos</a>
+    <a href="?quienes=miembros" class="{% if quienes == 'miembros' %}actual{% endif %}">Miembros</a>
+    <a href="?quienes=publico" class="{% if quienes == 'publico' %}actual{% endif %}">Público</a></nav>{% endif %}
+  {% include 'presbiterio/encuestas/_graficas.html' %}
+</div>
+{% endblock content %}

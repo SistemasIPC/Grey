@@ -1,0 +1,51 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/miembro/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'asamblea' asamblea.id %}">&#x1F860; {{ asamblea.titulo }}</a></div>
+  <div class="as-cab"><div><h1>Inscripciones por enlace</h1>
+    <div class="sub">Asamblea N.º {{ asamblea.numero }} · {{ asamblea.titulo }}</div></div></div>
+
+  <div class="as-card">
+    {% if programada %}
+      <b>Enlace de inscripción</b> <span class="as-chip abierta">Abierto</span>
+      <div style="display:flex; gap:8px; margin-top:8px">
+        <input id="enlace" readonly value="{{ request.scheme }}://{{ request.get_host }}{% url 'inscripcion_asamblea_token' asamblea.token %}"
+               style="flex:1; font-family:ui-monospace,monospace; font-size:12px; padding:8px; border:1px solid var(--borde); border-radius:8px; background:var(--suave)">
+        <button class="as-btn claro" type="button" onclick="copiar(this)">Copiar enlace</button></div>
+    {% else %}
+      <b>Enlace de inscripción</b> <span class="as-chip cerrada">Cerrado</span>
+      <p class="mb-sub" style="margin:6px 0 0">Solo funciona mientras la asamblea está en estado «Programada» (estado actual: {{ asamblea.id_estado }}).</p>
+    {% endif %}
+  </div>
+
+  <div class="mb-datos as-card mb-sec" style="display:grid">
+    <div><dt>Inscritos</dt><dd style="font-size:22px">{{ total }}</dd></div>
+    <div><dt>Miembros nuevos</dt><dd style="font-size:22px">{{ nuevos }}</dd></div>
+    <div><dt>Con contraindicaciones</dt><dd style="font-size:22px">{{ con_contraindicaciones }}</dd></div>
+    {% for dia, n in por_dia %}<div><dt>{{ dia }}</dt><dd style="font-size:22px">{{ n }}</dd></div>{% endfor %}
+  </div>
+
+  <div class="as-card mb-sec">
+    <table class="mb-tabla">
+      <thead><tr><th>Miembro</th><th>Días</th><th>Contraindicaciones</th><th>Recomendaciones</th><th>Inscrito</th></tr></thead>
+      <tbody>{% for i in filas %}
+        <tr><td><b>{{ i.asistente.id_miembro.nombre_completo }}</b>
+              <div class="mb-sub">{{ i.asistente.id_miembro.identificacion }} · {{ i.asistente.id_miembro.id_tipo }}</div>
+              {% if i.miembro_nuevo %}<span class="as-chip aviso">Miembro nuevo</span>{% endif %}</td>
+          <td>{% for d in i.dias_texto %}<div>{{ d }}</div>{% endfor %}</td>
+          <td>{{ i.contraindicaciones|default:"—"|linebreaksbr }}</td>
+          <td>{{ i.recomendaciones|default:"—"|linebreaksbr }}</td>
+          <td class="mb-sub">{{ i.creado|date:"d/m/Y H:i" }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="mb-sub">Aún nadie se ha inscrito por el enlace.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+<script>
+function copiar(b) {
+  const i = document.getElementById("enlace"), ok = () => { const t = b.textContent; b.textContent = "✓ Copiado"; setTimeout(() => b.textContent = t, 2000); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(i.value).then(ok); else { i.select(); document.execCommand("copy"); ok(); }
+}
+</script>
+{% include 'presbiterio/_paginador.html' with pagina=filas %}
+{% endblock content %}

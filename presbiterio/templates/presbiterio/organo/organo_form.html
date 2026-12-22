@@ -1,0 +1,96 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<style>
+  .of fieldset { border:1px solid #d9dde3; border-radius:10px; padding:12px 16px; margin:0 0 14px; }
+  .of legend { font-weight:700; padding:0 6px; }
+  .of .grid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+  @media (max-width: 700px) { .of .grid3 { grid-template-columns:1fr; } }
+  .of .campo { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
+  .of .check { display:flex; gap:8px; align-items:flex-start; margin-bottom:8px; }
+  .of .error { color:#b42318; font-size:13px; }
+  .of table { width:100%; border-collapse:collapse; }
+  .of th, .of td { padding:6px 8px; border-bottom:1px solid #eef0f3; text-align:left; }
+  .of th { font-size:12px; color:#66707c; text-transform:uppercase; }
+  .of .nota { font-size:12px; color:#66707c; }
+</style>
+
+<div class="barra-superior">
+    <h1>{% if object %}Editar órgano: {{ object.descripcion }}{% else %}Nuevo órgano{% endif %}</h1>
+    <a href="{% url 'gestion_organo_list' %}">&#x1F860; Volver</a>
+</div>
+
+<div class="cuerpo-tarjeta of">
+    {% if sin_tipos %}
+        <p class="mensaje error">Su presbiterio aún no tiene tipos de órgano. Créelos en el administrador
+        (Tipo_organo) antes de registrar órganos.</p>
+    {% endif %}
+    <form method="POST" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="error">{{ form.non_field_errors }}</div>{% endif %}
+
+        <fieldset>
+            <legend>Datos generales</legend>
+            {% for campo in form %}{% if campo.name in "organizacion codigo descripcion id_tipo id_estado funcion" %}
+                {% include "presbiterio/organo/_campo.html" %}
+            {% endif %}{% endfor %}
+        </fieldset>
+
+        <fieldset>
+            <legend>Composición</legend>
+            <div class="grid3">
+                {% for campo in form %}{% if campo.name in "cantidad_miembros cantidad_ministro cantidad_ancianos" %}
+                    {% include "presbiterio/organo/_campo.html" %}
+                {% endif %}{% endfor %}
+            </div>
+            <p class="nota">Ministros y ancianos se reconocen por el tipo de miembro. Al registrar miembros, el sistema no permite superar estas cantidades.</p>
+        </fieldset>
+
+        <fieldset>
+            <legend>Elección</legend>
+            {% for campo in form %}{% if campo.name in "elegible_asamblea eleccion_por_cargo presenta_mocion" %}
+                {% include "presbiterio/organo/_campo.html" %}
+            {% endif %}{% endfor %}
+        </fieldset>
+
+        <fieldset>
+            <legend>Cargos requeridos</legend>
+            <p class="nota">Indique cuántos miembros del órgano deben tener cada cargo (por ejemplo: 1 Presidente, 1 Secretario, 3 Vocales).</p>
+            {{ cargos_formset.management_form }}
+            {% if cargos_formset.non_form_errors %}<div class="error">{{ cargos_formset.non_form_errors }}</div>{% endif %}
+            <table>
+                <thead><tr><th>Cargo</th><th>Cantidad</th><th>Quitar</th></tr></thead>
+                <tbody id="filas-cargos">
+                {% for f in cargos_formset %}
+                    <tr>
+                        <td>{{ f.id }}{{ f.cargo }}{% for e in f.cargo.errors %}<div class="error">{{ e }}</div>{% endfor %}</td>
+                        <td>{{ f.cantidad }}{% for e in f.cantidad.errors %}<div class="error">{{ e }}</div>{% endfor %}</td>
+                        <td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <template id="fila-cargo-vacia">
+                <tr>
+                    <td>{{ cargos_formset.empty_form.id }}{{ cargos_formset.empty_form.cargo }}</td>
+                    <td>{{ cargos_formset.empty_form.cantidad }}</td>
+                    <td></td>
+                </tr>
+            </template>
+            <p><button type="button" id="agregar-cargo">+ Agregar otro cargo</button></p>
+        </fieldset>
+
+        <input class="boton" type="submit" value="Guardar">
+    </form>
+</div>
+
+<script>
+document.getElementById("agregar-cargo").addEventListener("click", function () {
+    const total = document.getElementById("id_cargos-TOTAL_FORMS");
+    const n = parseInt(total.value, 10);
+    const html = document.getElementById("fila-cargo-vacia").innerHTML.replace(/__prefix__/g, n);
+    document.getElementById("filas-cargos").insertAdjacentHTML("beforeend", html);
+    total.value = n + 1;
+});
+</script>
+{% endblock content %}

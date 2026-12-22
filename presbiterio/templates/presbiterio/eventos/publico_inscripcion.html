@@ -1,0 +1,69 @@
+{% extends 'presbiterio/publico/_base.html' %}
+{% load eventos_tags %}
+{% block titulo %}Inscripción · {{ evento.nombre }}{% endblock %}
+{% block cabecera %}
+  <small>{{ org.nombre }} · {{ evento.general.organo.descripcion }}</small><h1>{{ evento.nombre }}</h1>
+  <div class="pb-chips"><span class="pb-chip" title="Código del evento">{{ evento.codigo }}</span><span class="pb-chip">{{ evento.general.tipo }}</span>
+    <span class="pb-chip">{{ evento.fecha_inicio|date:"d/m/Y" }}{% if evento.fecha_fin != evento.fecha_inicio %} – {{ evento.fecha_fin|date:"d/m/Y" }}{% endif %}</span>
+    {% if evento.lugar %}<span class="pb-chip">📍 {{ evento.lugar }}</span>{% endif %}
+    <span class="pb-chip">{% if evento.general.publico %}Abierto al público{% else %}Solo miembros{% endif %}</span>
+    {% if cupos is not None %}<span class="pb-chip">{{ cupos }} cupo{{ cupos|pluralize }} disponible{{ cupos|pluralize }}</span>{% endif %}</div>
+{% endblock %}
+{% block contenido %}{% load eventos_tags %}
+<style>
+  .ev-cond { list-style:none; padding:0; margin:8px 0; display:grid; gap:6px; }
+  .ev-cond li { background:#f6f8fb; border:1px solid #e3e7ee; border-radius:10px; padding:9px 12px; font-size:14px; }
+  .ev-acepto { display:flex; gap:10px; align-items:center; border:1px solid #e3e7ee; border-radius:10px; padding:10px 12px; cursor:pointer; font-weight:600; }
+  .ev-acepto:has(input:checked) { border-color:#1d4ed8; background:#eef3ff; }
+  .ev-acepto input { width:18px; height:18px; }
+</style>
+
+{% if paso == "cerrada" %}
+  <div class="pb-card pb-ok"><div class="ico">🔒</div><h2>La inscripción no está disponible</h2><p class="pb-sub">{{ motivo }}</p></div>
+
+{% elif paso == "listo" %}
+  <div class="pb-card pb-ok"><div class="ico">✅</div><h2>¡Inscripción registrada!</h2>
+    <p class="pb-sub">{{ inscripcion.nombre }}, quedó inscrito(a) en {{ evento.nombre }}.</p>
+    {% if dias %}<p style="margin:0">Días del evento:</p><ul class="pb-dias" style="justify-content:center">{% for d in dias %}<li>{{ d.fecha|dia_corto }}{% if d.hora_inicio %} · {{ d.hora_inicio|time:"H:i" }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+    <p class="pb-sub">Al llegar, dé su número de identificación para registrar su asistencia.</p></div>
+
+{% elif paso == "ya_inscrito" %}
+  <div class="pb-card pb-ok"><div class="ico">ℹ️</div><h2>{{ nombre }}, ya está inscrito(a)</h2>
+    <p class="pb-sub">Su inscripción en este evento ya estaba registrada.</p>
+    <form method="POST">{% csrf_token %}<input type="hidden" name="accion" value="cambiar"><button class="as-btn claro" type="submit">Inscribir a otra persona</button></form></div>
+
+{% elif paso == "no_elegible" %}
+  <div class="pb-card pb-ok"><div class="ico">⛔</div><h2>No es posible inscribirse</h2><p class="pb-sub">{{ motivo }}</p>
+    <form method="POST">{% csrf_token %}<input type="hidden" name="accion" value="cambiar"><button class="as-btn claro" type="submit">Usar otra identificación</button></form></div>
+
+{% elif paso == "identificar" %}
+  <form method="POST" class="pb-card as-form">{% csrf_token %}<input type="hidden" name="accion" value="identificar">
+    <h2>Inscríbase al evento</h2>
+    {% if evento.descripcion %}<p class="pb-sub" style="white-space:pre-line">{{ evento.descripcion }}</p>{% endif %}
+    <p class="pb-sub">Digite su número de identificación.{% if evento.general.publico %} Si no es miembro de {{ org.nombre }}, podrá inscribirse con sus datos.{% else %} Este evento es solo para miembros de {{ org.nombre }}.{% endif %}</p>
+    <div class="as-campo"><label for="identificacion">Número de identificación</label>
+      <input id="identificacion" name="identificacion" required autofocus autocomplete="off" maxlength="20"></div>
+    {% if dias %}<p class="pb-sub" style="margin-top:12px">Días: {% for d in dias %}{{ d.fecha|dia_corto }}{% if d.hora_inicio %} {{ d.hora_inicio|time:"H:i" }}{% if d.hora_fin %}–{{ d.hora_fin|time:"H:i" }}{% endif %}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    <div class="as-pie"><button class="as-btn primario" type="submit">Continuar</button></div>
+  </form>
+
+{% else %}
+  <form method="POST" class="pb-card as-form" novalidate>{% csrf_token %}<input type="hidden" name="accion" value="inscribir">
+    {% if miembro %}<h2>Hola, {{ nombre }}</h2>
+      <p class="pb-sub">La identificación <b>{{ identificacion }}</b> corresponde a un miembro de {{ org.nombre }}.</p>
+    {% else %}<h2>Sus datos</h2>
+      <p class="pb-sub">La identificación <b>{{ identificacion }}</b> no está registrada como miembro: inscríbase como particular.</p>
+      <div class="as-campos">{% for campo in form %}{% include 'presbiterio/miembro/_campo.html' with campo=campo %}{% endfor %}</div>
+    {% endif %}
+    {% if condiciones %}
+      <fieldset style="margin-top:14px"><legend>Condiciones del evento</legend>
+        <ul class="ev-cond">{% for c in condiciones %}<li>{{ c.texto }}</li>{% endfor %}</ul>
+        <label class="ev-acepto"><input type="checkbox" name="acepto" value="1" {% if request.POST.acepto %}checked{% endif %}> Leí y acepto las condiciones del evento</label>
+        {% if error_condiciones %}<span class="error" style="color:#b42318; font-size:13px">{{ error_condiciones }}</span>{% endif %}</fieldset>
+    {% endif %}
+    <div class="as-pie">
+      <button class="as-btn claro" type="submit" name="accion" value="cambiar" formnovalidate>Cambiar identificación</button>
+      <button class="as-btn primario" type="submit">Inscribirme</button></div>
+  </form>
+{% endif %}
+{% endblock %}

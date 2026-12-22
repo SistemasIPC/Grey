@@ -1,0 +1,82 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/actas/_estilos.html' %}
+<div class="act">
+  <div class="barra-superior"><a href="{% url 'acta_list' organo.id %}">&#x1F860; Actas de {{ organo.descripcion }}</a></div>
+  <div class="acciones" style="justify-content:space-between">
+    <div><h1>Acta N.º {{ acta.numero }} · {{ acta.titulo }}</h1>
+      <p class="nota">{{ organo.descripcion }} · {% if acta.confirmada %}<span class="chip ok">Confirmada</span>{% else %}<span class="chip">Borrador</span>{% endif %}</p></div>
+    <div class="acciones">
+      {% if not acta.confirmada %}
+        <a class="boton" href="{% url 'acta_update' organo.id acta.id %}">Editar datos</a>
+        <form method="post" action="{% url 'acta_confirmar' acta.id %}">{% csrf_token %}<input class="boton" type="submit" value="Confirmar acta"></form>
+        <form method="post" action="{% url 'acta_delete' acta.id %}" onsubmit="return confirm('¿Eliminar el acta N.º {{ acta.numero }} y todos sus archivos?');">{% csrf_token %}
+          <button class="enlace-boton" type="submit">Eliminar</button></form>
+      {% else %}
+        <form method="post" action="{% url 'acta_desconfirmar' acta.id %}">{% csrf_token %}<input class="boton" type="submit" value="Desconfirmar para modificar"></form>
+      {% endif %}
+    </div>
+  </div>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+
+  <section>
+    <h2>Datos de la reunión</h2>
+    <dl>
+      <dt>Fecha</dt><dd>{{ acta.fecha|date:"d/m/Y" }}</dd>
+      <dt>Tipo y modalidad</dt><dd>{{ acta.get_tipo_reunion_display }} · {{ acta.get_modalidad_display }}</dd>
+      <dt>Horario</dt><dd>{% if acta.hora_inicio %}{{ acta.hora_inicio|time:"H:i" }}{% if acta.hora_fin %} – {{ acta.hora_fin|time:"H:i" }}{% endif %}{% else %}—{% endif %}</dd>
+      <dt>Lugar</dt><dd>{{ acta.lugar|default:"—" }}</dd>
+      <dt>Asistentes</dt><dd>{{ acta.asistentes|default_if_none:"—" }}</dd>
+      <dt>Descripción</dt><dd>{{ acta.asunto|default:"—" }}</dd>
+      <dt>Decisiones y conclusiones</dt><dd>{{ acta.conclusiones|default:"—" }}</dd>
+      <dt>Registrada por</dt><dd>{{ acta.id_miembro|default:"—" }}{% if acta.creado %} · {{ acta.creado|date:"d/m/Y H:i" }}{% endif %}</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Archivo del acta</h2>
+    {% if archivo_acta %}
+      <div class="archivo principal">
+        <span class="nombre">📄 <a href="{% url 'acta_archivo' archivo_acta.id %}" target="_blank" rel="noopener">{{ archivo_acta.nombre_mostrar }}</a>
+          <span class="nota">{% if archivo_acta.tamano_mostrar %} · {{ archivo_acta.tamano_mostrar }}{% endif %}{% if archivo_acta.creado %} · {{ archivo_acta.creado|date:"d/m/Y H:i" }}{% endif %}</span></span>
+        {% if not acta.confirmada %}
+        <form method="post" action="{% url 'acta_archivo_eliminar' archivo_acta.id %}" onsubmit="return confirm('¿Eliminar el archivo del acta?');">{% csrf_token %}
+          <button class="enlace-boton" type="submit">Eliminar</button></form>{% endif %}
+      </div>
+    {% else %}
+      <p class="nota">Aún no se ha cargado el archivo del acta (es necesario para confirmarla).</p>
+    {% endif %}
+    {% if not acta.confirmada %}
+    <form method="post" action="{% url 'archivo_subir' acta.id %}" enctype="multipart/form-data" class="carga"
+          {% if archivo_acta %}onsubmit="return confirm('¿Reemplazar el archivo del acta?');"{% endif %}>
+      {% csrf_token %}<input type="hidden" name="accion" value="acta">
+      <input type="file" name="archivo" accept="{{ acepta }}" required>
+      <input class="boton" type="submit" value="{% if archivo_acta %}Reemplazar archivo{% else %}Cargar archivo del acta{% endif %}">
+    </form>{% endif %}
+  </section>
+
+  <section>
+    <h2>Archivos de soporte <span class="nota">({{ soportes|length }})</span></h2>
+    {% for a in soportes %}
+      <div class="archivo">
+        <span class="nombre">📎 <a href="{% url 'acta_archivo' a.id %}" target="_blank" rel="noopener">{{ a.nombre_mostrar }}</a>
+          {% if a.descripcion %}<br>{{ a.descripcion }}{% endif %}
+          <span class="nota">{% if a.tamano_mostrar %} · {{ a.tamano_mostrar }}{% endif %}{% if a.creado %} · {{ a.creado|date:"d/m/Y H:i" }}{% endif %}</span></span>
+        {% if not acta.confirmada %}
+        <form method="post" action="{% url 'acta_archivo_eliminar' a.id %}" onsubmit="return confirm('¿Eliminar este archivo de soporte?');">{% csrf_token %}
+          <button class="enlace-boton" type="submit">Eliminar</button></form>{% endif %}
+      </div>
+    {% empty %}
+      <p class="nota">No hay archivos de soporte.</p>
+    {% endfor %}
+    {% if not acta.confirmada %}
+    <form method="post" action="{% url 'archivo_subir' acta.id %}" enctype="multipart/form-data" class="carga">
+      {% csrf_token %}<input type="hidden" name="accion" value="soportes">
+      <input type="text" name="descripcion" maxlength="200" placeholder="Descripción (opcional)">
+      <input type="file" name="archivos" accept="{{ acepta }}" multiple required>
+      <input class="boton" type="submit" value="Cargar soportes">
+    </form>{% endif %}
+    <p class="nota">Archivos permitidos: {{ extensiones }} · máximo {{ tamano_maximo_mb }} MB cada uno.</p>
+  </section>
+</div>
+{% endblock content %}

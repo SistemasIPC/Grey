@@ -1,0 +1,28 @@
+{% include 'presbiterio/eventos/_estilos.html' %}
+<style>
+  .mj-paso { display:flex; gap:10px; align-items:baseline; margin:0 0 10px; }
+  .mj-paso b { display:inline-flex; width:24px; height:24px; border-radius:50%; background:var(--primario); color:#fff; align-items:center; justify-content:center; font-size:12px; flex:0 0 auto; }
+  .mj-paso h3 { margin:0 !important; }
+  .mj-opciones { display:flex; gap:8px; flex-wrap:wrap; }
+  .mj-opciones label { display:flex; gap:8px; align-items:center; border:1px solid var(--borde); border-radius:12px; padding:10px 14px; cursor:pointer; font-weight:600; background:#fff; }
+  .mj-opciones label:has(input:checked) { border-color:var(--primario); background:#eef3ff; color:var(--primario); }
+  .mj-opciones label small { display:block; font-weight:400; color:var(--tenue); font-size:12px; }
+  .mj-opciones input { margin:0; }
+  .mj-lista { max-height:340px; overflow:auto; border:1px solid var(--borde); border-radius:12px; margin-top:10px; background:#fff; }
+  .mj-lista label { display:flex; gap:10px; align-items:center; padding:8px 12px; border-bottom:1px solid #eef0f3; cursor:pointer; font-size:13px; }
+  .mj-lista label:last-child { border-bottom:0; }
+  .mj-lista label span.nombre { flex:1; font-weight:600; }
+  .mj-lista .falta { opacity:.45; }
+  .mj-dato { font-size:11px; border-radius:6px; padding:2px 6px; background:#e7f6ec; color:var(--ok); white-space:nowrap; }
+  .mj-dato.no { background:#f1f5f9; color:#94a3b8; text-decoration:line-through; }
+  .mj-resumen { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; margin-top:8px; color:var(--tenue); }
+  .mj-resumen b { color:#1f2933; }
+  .mj-vars { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  .mj-vars button { border:1px dashed #b9c6dc; background:#f6f9ff; color:var(--primario); border-radius:8px; padding:3px 8px; font-size:12px; cursor:pointer; font-family:ui-monospace, monospace; }
+  .mj-previa { background:#f6f8fb; border:1px solid var(--borde); border-radius:12px; padding:12px 14px; white-space:pre-wrap; font-size:14px; min-height:60px; }
+  .mj-previa .asunto { font-weight:700; margin-bottom:6px; }
+  .mj-estado { font-size:11px; padding:3px 8px; border-radius:999px; font-weight:600; white-space:nowrap; }
+  .mj-estado.E { background:#e7f6ec; color:var(--ok); } .mj-estado.F { background:#fdecea; color:var(--peligro); }
+  .mj-estado.P { background:#fff4e0; color:#b45309; } .mj-estado.S, .mj-estado.N { background:#f1f5f9; color:#64748b; }
+  .mj-estado.A { background:#eef3ff; color:var(--primario); }
+</style>

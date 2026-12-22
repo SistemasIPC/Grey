@@ -1,0 +1,6 @@
+{% extends 'presbiterio/cuenta/_recuperar_base.html' %}
+{% block paso %}
+<div class="pb-card pb-ok"><div class="ico">✅</div><h2>Contraseña actualizada</h2>
+  <p class="pb-sub">Ya puede ingresar con su nueva contraseña.</p>
+  <a class="as-btn primario" href="{% url 'login_presbiterio' %}?motivo=clave">Ingresar</a></div>
+{% endblock %}

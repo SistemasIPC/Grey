@@ -1,0 +1,78 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<div class="barra-superior">
+    <div>
+        <h1>Órganos</h1>
+        <h3 style="margin:0"><i>{{ total }}</i> órgano{{ total|pluralize }}</h3>
+    </div>
+    <a href="{% url 'miembros_organo_inicio' %}">Miembros por órgano</a>
+    <a href="{% url 'menu_principal_presbiterio' %}">Menú principal</a>
+</div>
+
+{% include 'presbiterio/miembro/_mensajes.html' %}
+
+<div id="envoltorio-agregar-buscar">
+    <form method="GET" style="margin-top: 20px; display: flex; gap: 8px; flex-wrap: wrap;">
+        <input type="text" name="q" value="{{ q }}" placeholder="Nombre o código">
+        <select name="tipo">
+            <option value="">Todos los tipos</option>
+            {% for t in tipos %}
+                <option value="{{ t.id }}" {% if tipo_sel == t.id|stringformat:"s" %}selected{% endif %}>{{ t.descripcion }}</option>
+            {% endfor %}
+        </select>
+        <select name="estado">
+            <option value="">Todos los estados</option>
+            {% for e in estados %}
+                <option value="{{ e.id }}" {% if estado_sel == e.id|stringformat:"s" %}selected{% endif %}>{{ e.descripcion }}</option>
+            {% endfor %}
+        </select>
+        <input class="boton" type="submit" value="Buscar">
+        {% if q or tipo_sel or estado_sel %}<a href="{% url 'gestion_organo_list' %}">Limpiar</a>{% endif %}
+    </form>
+    <a id="enlace-agregar" href="{% url 'gestion_organo_create' %}" title="Nuevo órgano">&#x1F7A5;</a>
+</div>
+
+<table class="tabla">
+    <thead>
+        <tr>
+            <th>Código</th><th>Órgano</th><th>Tipo</th><th>Estado</th>
+            <th>Miembros vigentes</th><th>Composición</th><th>Postulación</th><th>Elección por cargo</th><th>Mociones</th><th></th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for o in organos %}
+        <tr>
+            <td>{{ o.codigo }}</td>
+            <td>{{ o.descripcion }}{% if o.funcion %}<br><small>{{ o.funcion|truncatechars:90 }}</small>{% endif %}</td>
+            <td>{{ o.id_tipo }}</td>
+            <td>{{ o.id_estado|default:"—" }}</td>
+            <td>
+                <a href="{% url 'miembros_organo' o.id %}">
+                    {{ o.vigentes }}{% if o.cantidad_miembros is not None %} / {{ o.cantidad_miembros }}{% endif %}
+                </a>
+            </td>
+            <td><small>
+                {% if o.sin_distingo_tipo %}Sin distingo de tipo{% else %}
+                {% if o.cantidad_ministro is not None %}{{ o.cantidad_ministro }} ministro{{ o.cantidad_ministro|pluralize }}{% endif %}
+                {% if o.cantidad_ancianos is not None %}{% if o.cantidad_ministro is not None %} · {% endif %}{{ o.cantidad_ancianos }} anciano{{ o.cantidad_ancianos|pluralize }}{% endif %}{% endif %}
+                {% for oc in o.cargos_requeridos.all %}<br>{{ oc.cantidad }} {{ oc.cargo }}{% endfor %}
+                {% if o.cantidad_ministro is None and o.cantidad_ancianos is None and not o.cargos_requeridos.all %}—{% endif %}
+            </small></td>
+            <td>{{ o.elegible_asamblea|yesno:"Sí,No" }}</td>
+            <td>{{ o.eleccion_por_cargo|yesno:"Sí,No" }}</td>
+            <td>{{ o.presenta_mocion|yesno:"Sí,No" }}</td>
+            <td>
+                <a href="{% url 'miembros_organo' o.id %}">Miembros</a>
+                <a href="{% url 'gestion_organo_update' o.id %}">Editar</a>
+                <a class="enlace-eliminar" href="{% url 'gestion_organo_delete' o.id %}" title="Eliminar">&#x2A2F;</a>
+            </td>
+        </tr>
+    {% empty %}
+        <tr><td colspan="10">No hay órganos{% if q or tipo_sel or estado_sel %} que coincidan con la búsqueda{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+{% include 'presbiterio/_paginador.html' with pagina=page_obj %}
+{% endblock content %}

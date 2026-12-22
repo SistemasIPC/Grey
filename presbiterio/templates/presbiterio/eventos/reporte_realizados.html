@@ -1,0 +1,32 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as">
+  {% include 'presbiterio/eventos/_nav_reportes.html' with tab='realizados' %}
+  <form method="get" class="as-filtros">
+    <label>Tipo de evento<select name="tipo"><option value="">Todos</option>{% for t in tipos %}<option value="{{ t.id }}" {% if f.tipo == t.id|stringformat:"s" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Órgano<select name="organo"><option value="">Todos</option>{% for o in organos %}<option value="{{ o.id }}" {% if f.organo == o.id|stringformat:"s" %}selected{% endif %}>{{ o.descripcion }}</option>{% endfor %}</select></label>
+    <label>Eventos desde<input type="date" name="desde" value="{{ f.desde }}"></label>
+    <label>Hasta<input type="date" name="hasta" value="{{ f.hasta }}"></label>
+    <button class="as-btn primario" type="submit">Filtrar</button>
+  </form>
+  <div class="ev-cifras"><div class="ok"><b>{{ total_realizados }}</b><span>eventos realizados</span></div>
+    <div><b>{{ total_esperados }}</b><span>esperados según la configuración</span></div></div>
+
+  <h3>Por tipo de evento y órgano</h3>
+  <table class="ev-tabla"><thead><tr><th>Tipo de evento</th><th>Órgano</th><th class="num">Realizados</th><th class="num">Esperados</th><th>Avance</th><th class="num">En curso</th><th class="num">Programados</th><th class="num">Cancelados</th></tr></thead><tbody>
+  {% for g in grupos %}<tr><td><b>{{ g.tipo }}</b></td><td>{{ g.organo }}</td><td class="num"><b>{{ g.realizado }}</b></td><td class="num">{{ g.esperados }}</td>
+    <td><div class="ev-barra {% if g.realizado >= g.esperados %}ok{% endif %}"><span style="width:{% if g.esperados %}{% widthratio g.realizado g.esperados 100 %}{% else %}0{% endif %}%; max-width:100%"></span></div></td>
+    <td class="num">{{ g.en_curso }}</td><td class="num">{{ g.programado }}</td><td class="num">{{ g.cancelado }}</td></tr>
+  {% empty %}<tr><td colspan="8" class="as-vacio">No hay eventos generales con esos filtros.</td></tr>{% endfor %}
+  </tbody></table>
+
+  <h3 style="margin-top:20px">Por evento general</h3>
+  <table class="ev-tabla"><thead><tr><th>Evento general</th><th>Tipo</th><th>Órgano</th><th class="num">Realizados</th><th class="num">Esperados</th><th class="num">En curso</th><th class="num">Programados</th><th class="num">Cancelados</th></tr></thead><tbody>
+  {% for x in filas %}<tr><td><b>{{ x.general.codigo }}</b> · {{ x.general.nombre }}{% if x.general.recurrente %}<div class="as-meta">{{ x.general.cantidad }} {{ x.general.get_frecuencia_display|lower }}</div>{% endif %}</td>
+    <td>{{ x.general.tipo }}</td><td>{{ x.general.organo.descripcion }}</td>
+    <td class="num"><b>{{ x.realizado }}</b></td><td class="num">{{ x.esperados }}</td><td class="num">{{ x.en_curso }}</td><td class="num">{{ x.programado }}</td><td class="num">{{ x.cancelado }}</td></tr>
+  {% empty %}<tr><td colspan="8" class="as-vacio">Sin datos.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock content %}

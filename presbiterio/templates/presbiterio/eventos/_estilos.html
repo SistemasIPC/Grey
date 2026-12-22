@@ -1,0 +1,37 @@
+{% include 'presbiterio/asamblea/_estilos.html' %}
+{% include 'presbiterio/miembro/_mensajes.html' %}
+<style>
+  .as h3 { font-size:16px; font-weight:700; margin:0 0 8px; line-height:1.3; }
+  .ev-tabla { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--borde); border-radius:14px; overflow:hidden; font-size:13px; }
+  .ev-tabla th { background:var(--suave); text-align:left; font-size:12px; color:var(--tenue); font-weight:600; padding:9px 10px; border-bottom:1px solid var(--borde); }
+  .ev-tabla td { padding:9px 10px; border-bottom:1px solid #eef0f3; vertical-align:middle; }
+  .ev-tabla tr:last-child td { border-bottom:0; }
+  .ev-tabla .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .ev-tabla .centro { text-align:center; }
+  .ev-barra { height:8px; border-radius:99px; background:#e8edf5; overflow:hidden; min-width:90px; }
+  .ev-barra span { display:block; height:100%; background:var(--primario); border-radius:99px; }
+  .ev-barra.ok span { background:var(--ok); }
+  .ev-cifras { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:10px; margin:6px 0 16px; }
+  .ev-cifras div { background:#fff; border:1px solid var(--borde); border-radius:14px; padding:12px 14px; }
+  .ev-cifras b { display:block; font-size:26px; line-height:1.15; }
+  .ev-cifras span { color:var(--tenue); font-size:12px; }
+  .ev-cifras .ok b { color:var(--ok); } .ev-cifras .aviso b { color:var(--aviso); }
+  .ev-nav { display:flex; gap:4px; border-bottom:2px solid var(--borde); margin:4px 0 16px; flex-wrap:wrap; }
+  .ev-nav a { padding:9px 14px; text-decoration:none; color:var(--tenue); font-weight:600; border-bottom:3px solid transparent; margin-bottom:-2px; }
+  .ev-nav a.actual { color:var(--primario); border-bottom-color:var(--primario); }
+  .ev-chip-estado.programado { background:#eef3ff; color:var(--primario); }
+  .ev-chip-estado.en_curso { background:#e7f6ec; color:var(--ok); }
+  .ev-chip-estado.realizado { background:#e2e8f0; color:#475569; }
+  .ev-chip-estado.cancelado { background:#fdecea; color:var(--peligro); }
+  .ev-portada { width:56px; height:56px; border-radius:14px; object-fit:cover; background:#eef3ff; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .ev-checks ul, .ev-checks > div > div { list-style:none; padding:0; margin:4px 0; display:grid; gap:6px; }
+  .ev-checks label { display:flex; gap:10px; align-items:center; border:1px solid var(--borde); border-radius:10px; padding:8px 12px; cursor:pointer; font-weight:500; font-size:13px; }
+  .ev-checks label:has(input:checked) { border-color:var(--primario); background:#eef3ff; }
+  .ev-checks input { width:17px; height:17px; flex:0 0 auto; }
+  .ev-grid2 { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:16px; align-items:start; }
+  .ev-enlace { display:flex; gap:8px; } .ev-enlace input { flex:1; padding:8px 10px; border:1px solid var(--borde); border-radius:8px; font:inherit; font-size:12px; background:var(--suave); }
+  .ev-lista-simple { margin:6px 0 0; padding-left:18px; } .ev-lista-simple li { margin:3px 0; }
+  .ev-dot { display:inline-block; width:22px; height:22px; border-radius:6px; line-height:22px; text-align:center; font-size:12px; font-weight:700; }
+  .ev-dot.si { background:#e7f6ec; color:var(--ok); } .ev-dot.no { background:#f1f5f9; color:#94a3b8; }
+  @media (max-width: 860px) { .ev-grid2 { grid-template-columns:1fr; } .ev-tabla { display:block; overflow-x:auto; } }
+</style>

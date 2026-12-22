@@ -1,0 +1,28 @@
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<style>
+  .mb-tabla { width:100%; border-collapse:collapse; font-size:13px; }
+  .mb-tabla th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--tenue); background:var(--suave); padding:9px 10px; }
+  .mb-tabla td { padding:10px; border-bottom:1px solid #eef0f3; vertical-align:middle; }
+  .mb-tabla tr:hover td { background:#fafcff; }
+  .mb-avatar { width:38px; height:38px; border-radius:50%; background:#eef3ff; color:var(--primario); display:inline-flex; align-items:center;
+               justify-content:center; font-weight:700; font-size:14px; flex:none; text-transform:uppercase; }
+  .mb-persona { display:flex; gap:10px; align-items:center; }
+  .mb-persona a { font-weight:600; color:#1f2933; text-decoration:none; } .mb-persona a:hover { color:var(--primario); }
+  .mb-sub { font-size:12px; color:var(--tenue); }
+  .as-filtros select { padding:8px 10px; border:1px solid var(--borde); border-radius:8px; font:inherit; background:#fff; min-width:160px; }
+  .mb-pag { display:flex; gap:6px; align-items:center; justify-content:center; margin-top:14px; font-size:13px; flex-wrap:wrap; }
+  .mb-pag a, .mb-pag span { padding:6px 12px; border-radius:8px; border:1px solid var(--borde); background:#fff; text-decoration:none; color:#1f2933; }
+  .mb-pag span { background:var(--suave); }
+  .mb-hero { display:flex; gap:18px; align-items:center; flex-wrap:wrap; justify-content:space-between; border-radius:18px; padding:22px 24px;
+             color:#fff; background:linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #2563eb 100%); margin-bottom:14px; }
+  .mb-hero .mb-avatar { width:64px; height:64px; font-size:24px; background:rgba(255,255,255,.18); color:#fff; border:2px solid rgba(255,255,255,.4); }
+  .mb-hero h1 { margin:0 0 6px; font-size:24px; color:#fff; }
+  .mb-hero .pill { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.25); border-radius:999px; padding:3px 11px; font-size:12px; margin-right:4px; }
+  .mb-hero .as-btn.claro { background:#fff; }
+  .mb-hero .as-btn.borde { border:1px solid rgba(255,255,255,.5); color:#fff; background:transparent; }
+  .mb-datos { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px 20px; }
+  .mb-datos dt { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--tenue); }
+  .mb-datos dd { margin:2px 0 0; font-weight:600; }
+  .mb-sec { margin-top:14px; }
+  .mb-sec h2 { font-size:15px; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+</style>

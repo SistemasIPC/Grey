@@ -1,0 +1,72 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/actas/_estilos.html' %}
+<style>
+  .mod-fila form { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:0; }
+  .mod-fila select { padding:6px 8px; border:1px solid #d9dde3; border-radius:8px; font:inherit; max-width:260px; }
+  .mod-fila .actual { font-weight:600; }
+  .act .resumen { display:flex; gap:12px; flex-wrap:wrap; }
+  .act .kpi { border:1px solid #d9dde3; border-radius:12px; padding:8px 14px; background:#fff; }
+  .act .kpi b { font-size:22px; display:block; }
+</style>
+<div class="act" style="max-width:1150px">
+  <div class="barra-superior"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <h1>Moderadores de las iglesias</h1>
+  <p class="nota">{{ presbiterio }} · Cada iglesia debe tener un moderador (ministro). Al cambiarlo o quitarlo, el anterior queda en el historial.</p>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  <div class="resumen">
+    <div class="kpi"><span class="nota">Iglesias</span><b>{{ pagina.paginator.count }}</b></div>
+    <div class="kpi"><span class="nota">Sin moderador</span><b>{{ sin_moderador }}</b></div>
+    <div class="kpi"><span class="nota">Ministros disponibles</span><b>{{ ministros|length }}</b></div>
+  </div>
+  <form method="get" class="carga buscar"><input type="search" name="q" value="{{ q }}" placeholder="Buscar iglesia o moderador…">
+    <input class="boton" type="submit" value="Buscar">{% if q %}<a href="{% url 'moderadores_asignacion' %}">Limpiar</a>{% endif %}</form>
+  <section>
+    <table>
+      <thead><tr><th>Iglesia</th><th>Moderador actual</th><th>Asignar o cambiar</th><th>Historial</th></tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr class="mod-fila" id="iglesia-{{ f.iglesia.id }}">
+          <td><b>{{ f.iglesia.nombre }}</b><br><span class="nota">{{ f.iglesia.codigo }}{% if f.iglesia.pastor %} · Pastor: {{ f.iglesia.pastor }}{% endif %}</span></td>
+          <td>
+            {% if f.actual %}<span class="actual">{{ f.actual.moderador.nombre_completo }}</span><br>
+              <span class="nota">desde {{ f.actual.fecha_inicio|date:"d/m/Y" }}</span>
+              <form method="post" onsubmit="return confirm('¿Confirma que desea quitar a {{ f.actual.moderador.nombre_completo|escapejs }} como moderador de {{ f.iglesia.nombre|escapejs }}? Quedará en el historial.');">
+                {% csrf_token %}<input type="hidden" name="iglesia" value="{{ f.iglesia.id }}"><input type="hidden" name="accion" value="quitar">
+                <button class="enlace-boton" type="submit">Quitar moderador</button></form>
+            {% else %}<span class="chip aviso">Sin moderador</span>{% endif %}
+          </td>
+          <td>
+            <form method="post" class="asignar" data-iglesia="{{ f.iglesia.nombre }}" data-actual="{% if f.actual %}{{ f.actual.moderador.nombre_completo }}{% endif %}">
+              {% csrf_token %}<input type="hidden" name="iglesia" value="{{ f.iglesia.id }}"><input type="hidden" name="accion" value="asignar">
+              <select name="miembro" required>
+                <option value="">Seleccione un ministro…</option>
+                {% for m in ministros %}{% if not f.actual or m.id != f.actual.moderador_id %}<option value="{{ m.id }}">{{ m.nombre_completo }}</option>{% endif %}{% endfor %}
+              </select>
+              <input class="boton" type="submit" value="{% if f.actual %}Cambiar{% else %}Asignar{% endif %}">
+            </form>
+          </td>
+          <td><a href="{% url 'moderadores_historial' f.iglesia.id %}">{{ f.num_moderadores }} moderador{{ f.num_moderadores|pluralize:"es" }}</a>
+            <br><span class="nota">{{ f.num_reportes }} reporte{{ f.num_reportes|pluralize }}</span></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="nota">No hay iglesias activas de categoría «Iglesia» en el presbiterio.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+<script>
+// Confirmación antes de asignar o cambiar el moderador
+document.querySelectorAll("form.asignar").forEach(f => f.addEventListener("submit", e => {
+  const sel = f.querySelector("select");
+  if (!sel.value) return;
+  const nombre = sel.options[sel.selectedIndex].text, iglesia = f.dataset.iglesia, actual = f.dataset.actual;
+  const texto = actual
+    ? `¿Confirma que desea que ${nombre} sea el moderador de ${iglesia}?\n${actual} dejará de serlo y quedará en el historial.`
+    : `¿Confirma que desea que ${nombre} sea el moderador de ${iglesia}?`;
+  if (!confirm(texto)) e.preventDefault();
+}));
+</script>
+{% include 'presbiterio/_paginador.html' with pagina=pagina %}
+{% endblock content %}

@@ -1,0 +1,27 @@
+{% extends 'presbiterio/publico/_base.html' %}
+{% block titulo %}Registro de miembros · {{ org.nombre }}{% endblock %}
+{% block contenido %}
+<form method="POST" class="pb-card as-form" novalidate>
+  {% csrf_token %}
+  <h2>Registro de miembros</h2>
+  <p class="pb-sub">Complete sus datos para registrarse como miembro de {{ org.nombre }}. Con el usuario y la contraseña
+    que elija podrá iniciar sesión en el sistema.</p>
+  {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+  <fieldset><legend>Sus datos</legend>
+    <div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.nombre %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.apellido %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.identificacion %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.celular %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.id_tipo %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.correo %}
+    </div></fieldset>
+  <fieldset><legend>Acceso al sistema</legend>
+    <div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.usuario clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.password1 %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.password2 %}
+    </div></fieldset>
+  <div class="as-pie"><button class="as-btn primario" type="submit">Registrarme</button></div>
+</form>
+{% endblock %}

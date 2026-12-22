@@ -1,0 +1,35 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/actas/_estilos.html' %}
+<div class="act">
+  <div class="barra-superior"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <h1>Mis iglesias como moderador</h1>
+  <p class="nota">Registre el reporte de seguimiento de cada iglesia a su cargo. Archivos permitidos: {{ extensiones }} · máximo {{ tamano_maximo_mb }} MB cada uno.</p>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  {% for m in moderaciones %}
+    <section>
+      <div class="acciones" style="justify-content:space-between">
+        <h2>{{ m.iglesia.nombre }}</h2>
+        <span class="nota">Moderador desde {{ m.fecha_inicio|date:"d/m/Y" }} · {{ m.reportes.all|length }} reporte{{ m.reportes.all|length|pluralize }}
+          · <a href="{% url 'consistorio' m.iglesia.id %}">Consistorio</a></span>
+      </div>
+      <details {% if not m.reportes.all %}open{% endif %}>
+        <summary><b>+ Registrar reporte</b></summary>
+        <form method="post" enctype="multipart/form-data" class="campos" style="margin-top:10px">{% csrf_token %}
+          <input type="hidden" name="accion" value="reporte"><input type="hidden" name="moderacion" value="{{ m.id }}">
+          <p><label>Fecha</label><input type="date" name="fecha" value="{{ hoy|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}" required></p>
+          <p><label>Descripción</label><textarea name="descripcion" rows="4" required placeholder="Visita, situación de la iglesia, acuerdos…"></textarea></p>
+          <p><label>Archivo del informe</label><input type="file" name="informe" accept="{{ acepta }}" required></p>
+          <p><label>Archivos de soporte (opcional, varios)</label><input type="file" name="soportes" accept="{{ acepta }}" multiple></p>
+          <input class="boton" type="submit" value="Guardar reporte">
+        </form>
+      </details>
+      {% for r in m.reportes.all %}
+        {% include 'presbiterio/moderadores/_reporte.html' with puede_editar=True %}
+      {% endfor %}
+    </section>
+  {% empty %}
+    <section>No ha sido asignado como moderador de ninguna iglesia.</section>
+  {% endfor %}
+</div>
+{% endblock content %}

@@ -1,0 +1,10 @@
+{% extends 'presbiterio/cuenta/_recuperar_base.html' %}
+{% block paso %}
+<form method="POST" class="pb-card as-form" novalidate>{% csrf_token %}
+  <h2>¿Olvidó su contraseña?</h2>
+  <p class="pb-sub">Escriba su usuario o el correo con el que está registrado. Le enviaremos un enlace para crear una nueva contraseña.</p>
+  {% if form.non_field_errors %}<div class="as-alerta">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="as-campos" style="grid-template-columns:1fr">{% include 'presbiterio/miembro/_campo.html' with campo=form.email clase="ancho" %}</div>
+  <div class="as-pie"><button class="as-btn primario" type="submit" style="width:100%; justify-content:center">Enviar el enlace</button></div>
+</form>
+{% endblock %}

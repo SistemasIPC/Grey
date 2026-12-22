@@ -1,0 +1,15 @@
+{% if asambleas_abiertas %}
+<form method="get" action="{% if paso == 'configurar' %}{% url 'postulacion_inicio_configurar' %}{% else %}{% url 'postulacion_inicio_hacer' %}{% endif %}" class="pos-asamblea" style="margin:4px 0 8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+  <label for="pos-sel-asamblea"><b>Asamblea:</b></label>
+  <select id="pos-sel-asamblea" name="asamblea" onchange="this.form.submit()" style="padding:6px 8px; border:1px solid #d9dde3; border-radius:8px; font:inherit">
+    {% for a in asambleas_abiertas %}<option value="{{ a.id }}" {% if a.id == asamblea.id %}selected{% endif %}>N.º {{ a.numero }} · {{ a.titulo }} ({{ a.fecha_inicio|date:"d/m/Y" }})</option>{% endfor %}
+  </select>
+  <noscript><input type="submit" value="Cambiar"></noscript>
+  <span class="pos-sub">Solo se listan las asambleas que no están cerradas.</span>
+</form>
+{% endif %}
+<div class="pos-pasos">
+  {% if paso == 1 %}<span class="actual">1. Configurar postulaciones</span>{% else %}<a href="{% url 'postulacion_configurar' asamblea.id %}">1. Configurar postulaciones</a>{% endif %}
+  {% if paso == 2 %}<span class="actual">2. Hacer postulaciones</span>{% else %}<a href="{% url 'postulacion_hacer' asamblea.id %}">2. Hacer postulaciones</a>{% endif %}
+  <a href="{% url 'tablero_asamblea' %}">3. Votación (tablero de la asamblea)</a>
+</div>

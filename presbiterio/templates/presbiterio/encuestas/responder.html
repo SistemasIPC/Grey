@@ -1,0 +1,67 @@
+{% extends 'presbiterio/publico/_base.html' %}
+{% block titulo %}{{ e.titulo }}{% endblock %}
+{% block cabecera %}
+  <small>{{ org.nombre }}</small><h1>{{ e.titulo }}</h1>
+  <div class="pb-chips"><span class="pb-chip">Encuesta {{ e.codigo }}</span>{% if e.ambito != 'G' %}<span class="pb-chip">{{ destino }}</span>{% endif %}
+    {% if e.anonima %}<span class="pb-chip">🔒 Anónima</span>{% endif %}{% if e.cierra %}<span class="pb-chip">Hasta el {{ e.cierra|date:"d/m/Y H:i" }}</span>{% endif %}</div>
+{% endblock %}
+{% block contenido %}
+<style>
+  .en-q { margin:0 0 18px; } .en-q > b { display:block; font-size:15px; margin-bottom:4px; } .en-q .req { color:#b42318; }
+  .en-q .ayuda { color:#66707c; font-size:13px; margin:0 0 6px; }
+  .en-q label.op { display:flex; gap:10px; align-items:center; border:1px solid #e3e7ee; border-radius:10px; padding:9px 12px; margin:5px 0; cursor:pointer; }
+  .en-q label.op:has(input:checked) { border-color:#1d4ed8; background:#eef3ff; }
+  .en-q label.op input { width:18px; height:18px; margin:0; }
+  .en-escala { display:flex; gap:6px; flex-wrap:wrap; }
+  .en-escala label { position:relative; flex:1; min-width:42px; text-align:center; border:1px solid #e3e7ee; border-radius:10px; padding:10px 0; cursor:pointer; font-weight:700; }
+  .en-escala label:has(input:checked) { background:#1d4ed8; color:#fff; border-color:#1d4ed8; }
+  .en-escala input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+  .en-q .error { color:#b42318; font-size:13px; }
+  .en-q input[type=text], .en-q input[type=number], .en-q input[type=date], .en-q textarea { width:100%; padding:10px 12px; border:1px solid #d7dce4; border-radius:10px; font:inherit; }
+</style>
+{% if paso == "cerrada" %}
+  <div class="pb-card pb-ok"><div class="ico">🔒</div><h2>La encuesta no está disponible</h2><p class="pb-sub">{{ motivo }}</p></div>
+{% elif paso == "listo" %}
+  <div class="pb-card pb-ok"><div class="ico">✅</div><h2>¡Gracias por responder!</h2><p class="pb-sub">Sus respuestas quedaron registradas.</p>
+    {% if e.resultados_participantes %}<a class="as-btn primario" href="?ver=resultados">📊 Ver los resultados</a>{% endif %}</div>
+{% elif paso == "ya_respondio" %}
+  <div class="pb-card pb-ok"><div class="ico">ℹ️</div><h2>Ya respondió esta encuesta</h2><p class="pb-sub">Solo se permite una respuesta por persona.</p>
+    {% if e.resultados_participantes %}<a class="as-btn primario" href="?ver=resultados">📊 Ver los resultados</a>{% endif %}</div>
+{% elif paso == "no_elegible" %}
+  <div class="pb-card pb-ok"><div class="ico">⛔</div><h2>No puede responder esta encuesta</h2>
+    <p class="pb-sub">Es solo para los {{ grupo }}. Verifique el número de identificación.</p>
+    <form method="POST">{% csrf_token %}<input type="hidden" name="accion" value="cambiar"><button class="as-btn claro" type="submit">Usar otra identificación</button></form></div>
+{% elif paso == "identificar" %}
+  <form method="POST" class="pb-card as-form">{% csrf_token %}<input type="hidden" name="accion" value="identificar">
+    <h2>Identifíquese</h2>
+    {% if e.descripcion %}<p class="pb-sub" style="white-space:pre-line">{{ e.descripcion }}</p>{% endif %}
+    <p class="pb-sub">Esta encuesta es para los {{ grupo }}. Digite su número de identificación{% if e.anonima %}: solo se usa para evitar respuestas repetidas, no se guarda con sus respuestas{% endif %}.</p>
+    <div class="as-campo"><label for="identificacion">Número de identificación</label><input id="identificacion" name="identificacion" autofocus autocomplete="off" maxlength="20"></div>
+    <div class="as-pie">{% if e.audiencia == 'M' %}<button class="as-btn claro" type="submit" name="como_publico" value="1" formnovalidate>No soy miembro: responder como público</button>{% endif %}
+      <button class="as-btn primario" type="submit">Continuar</button></div>
+  </form>
+{% else %}
+  <form method="POST" class="pb-card as-form" novalidate>{% csrf_token %}<input type="hidden" name="accion" value="responder">
+    {% if miembro %}<p class="pb-sub" style="margin-top:0">Responde como <b>{{ miembro.nombre }}</b>{% if e.anonima %} (sus respuestas son anónimas){% endif %}.
+      {% if e.audiencia != 'P' and not request.user.is_authenticated %}<button class="as-btn claro" type="submit" name="accion" value="cambiar" formnovalidate style="padding:2px 8px">Cambiar</button>{% endif %}</p>
+    {% elif e.descripcion %}<p class="pb-sub" style="white-space:pre-line; margin-top:0">{{ e.descripcion }}</p>{% endif %}
+    {% if hay_errores %}<div class="as-alerta">Revise las preguntas marcadas.</div>{% endif %}
+    {% if not miembro and not e.anonima %}<div class="en-q"><b>Su nombre <span class="as-meta" style="font-weight:400">(opcional)</span></b><input type="text" name="nombre" maxlength="200" value="{{ nombre_previo }}"></div>{% endif %}
+    {% for x in preguntas %}{% with p=x.p %}
+      <div class="en-q"><b>{{ forloop.counter }}. {{ p.texto }}{% if p.obligatoria %} <span class="req">*</span>{% endif %}</b>
+        {% if p.ayuda %}<p class="ayuda">{{ p.ayuda }}</p>{% endif %}
+        {% if p.tipo == 'U' %}{% for o in p.opciones %}<label class="op"><input type="radio" name="p{{ p.id }}" value="{{ o }}" {% if x.previo == o %}checked{% endif %}> {{ o }}</label>{% endfor %}
+        {% elif p.tipo == 'M' %}{% for o in p.opciones %}<label class="op"><input type="checkbox" name="p{{ p.id }}" value="{{ o }}" {% if o in x.previos %}checked{% endif %}> {{ o }}</label>{% endfor %}
+        {% elif p.tipo == 'S' %}<label class="op"><input type="radio" name="p{{ p.id }}" value="Sí" {% if x.previo == 'Sí' %}checked{% endif %}> Sí</label><label class="op"><input type="radio" name="p{{ p.id }}" value="No" {% if x.previo == 'No' %}checked{% endif %}> No</label>
+        {% elif p.tipo == 'E' %}<div class="en-escala">{% for n in x.escala %}<label><input type="radio" name="p{{ p.id }}" value="{{ n }}" {% if x.previo == n|stringformat:"s" %}checked{% endif %}>{{ n }}</label>{% endfor %}</div>
+          <div class="as-meta" style="display:flex; justify-content:space-between"><span>1 = muy bajo</span><span>{{ p.escala_max }} = muy alto</span></div>
+        {% elif p.tipo == 'TL' %}<textarea name="p{{ p.id }}" rows="4">{{ x.previo }}</textarea>
+        {% elif p.tipo == 'N' %}<input type="number" step="any" name="p{{ p.id }}" value="{{ x.previo }}">
+        {% elif p.tipo == 'F' %}<input type="date" name="p{{ p.id }}" value="{{ x.previo }}">
+        {% else %}<input type="text" name="p{{ p.id }}" maxlength="500" value="{{ x.previo }}">{% endif %}
+        {% if x.error %}<span class="error">{{ x.error }}</span>{% endif %}</div>
+    {% endwith %}{% endfor %}
+    <div class="as-pie"><button class="as-btn primario" type="submit">Enviar respuestas</button></div>
+  </form>
+{% endif %}
+{% endblock %}

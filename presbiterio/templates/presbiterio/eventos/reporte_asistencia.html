@@ -1,0 +1,32 @@
+{% extends 'presbiterio/principal.html' %}
+{% load eventos_tags %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as">
+  {% include 'presbiterio/eventos/_nav_reportes.html' with tab='asistencia' %}
+  <form method="get" class="as-filtros">
+    <label class="texto">Evento<select name="evento" onchange="this.form.submit()"><option value="">Seleccione un evento…</option>
+      {% for e in eventos %}<option value="{{ e.id }}" {% if evento.id == e.id %}selected{% endif %}>{{ e.codigo }} · {{ e.fecha_inicio|date:"d/m/Y" }} · {{ e.nombre }} ({{ e.general.organo.descripcion }})</option>{% endfor %}</select></label>
+    {% if evento %}<label>Mostrar<select name="asistencia"><option value="">Todos los inscritos</option>
+      <option value="todos" {% if f.asistencia == 'todos' %}selected{% endif %}>Asistieron todos los días</option>
+      <option value="ninguna" {% if f.asistencia == 'ninguna' %}selected{% endif %}>No asistieron ningún día</option></select></label>{% endif %}
+    <button class="as-btn primario" type="submit">Ver</button>
+  </form>
+  {% if evento %}
+    <div class="ev-cifras">
+      <div><b>{{ r.inscritos }}</b><span>inscritos</span></div>
+      <div class="ok"><b>{{ r.asistieron }}</b><span>asistieron al menos un día</span></div>
+      <div><b>{{ r.todos_los_dias }}</b><span>asistieron los {{ r.num_dias }} día{{ r.num_dias|pluralize }}</span></div>
+      {% for d in r.dias %}<div><b>{{ d.asistentes }}</b><span>{{ d.dia.fecha|dia_corto }} · {{ d.porcentaje }}%</span></div>{% endfor %}
+    </div>
+    <table class="ev-tabla"><thead><tr><th>Persona</th><th>Identificación</th><th>Tipo</th>{% for d in dias %}<th class="centro">{{ d.fecha|date:"d/m" }}</th>{% endfor %}<th class="num">Días asistidos</th></tr></thead><tbody>
+    {% for x in pagina %}{% with i=x.inscripcion %}<tr><td><b>{{ i.nombre_completo }}</b></td><td>{{ i.identificacion }}</td>
+      <td>{% if i.es_particular %}<span class="as-chip aviso">Particular</span>{% else %}{{ i.miembro.id_tipo|default:"Miembro" }}{% endif %}</td>
+      {% for d in dias %}<td class="centro">{% if d.id in x.dias %}<span class="ev-dot si">✔</span>{% else %}<span class="ev-dot no">·</span>{% endif %}</td>{% endfor %}
+      <td class="num"><b>{{ x.asistidos }}</b> de {{ r.num_dias }}</td></tr>{% endwith %}
+    {% empty %}<tr><td colspan="{{ dias|length|add:4 }}" class="as-vacio">Sin inscritos con ese criterio.</td></tr>{% endfor %}
+    </tbody></table>
+    {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+  {% else %}<div class="as-card as-vacio">Elija un evento para ver sus inscritos y a cuántos de los días programados asistió cada uno.</div>{% endif %}
+</div>
+{% endblock content %}

@@ -1,0 +1,109 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/encuestas/_estilos.html' %}
+<div class="as" style="max-width:960px">
+  <div class="as-barra"><a href="{% if encuesta %}{% url 'encuesta_detalle' encuesta.id %}{% else %}{% url 'encuestas_lista' %}{% endif %}">&#x1F860; Volver</a></div>
+  <div class="as-cab"><div><h1>{% if encuesta %}Editar encuesta{% else %}Nueva encuesta{% endif %}</h1>
+    <div class="sub">{% if encuesta %}Código <span class="as-chip">{{ encuesta.codigo }}</span>{% else %}El código y el enlace público se generan al guardar.{% endif %}</div></div></div>
+  <form method="post" class="as-form" id="form-encuesta" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+    <div class="as-card"><fieldset><legend>Datos</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.titulo clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.descripcion clase="ancho" %}
+    </div></fieldset>
+    <fieldset><legend>¿A quién va dirigida?</legend>
+      <div class="as-campo">{{ form.ambito.label_tag }}<div class="en-opciones">{{ form.ambito }}</div>{% for e in form.ambito.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+      <div class="as-campos" style="margin-top:10px">
+        <div data-ambito="A" class="as-campo ancho">{{ form.asamblea.label_tag }} {{ form.asamblea }}{% for e in form.asamblea.errors %}<span class="error">{{ e }}</span>{% endfor %}<span class="ayuda">En privada responden sus asistentes.</span></div>
+        <div data-ambito="E" class="as-campo ancho">{{ form.evento.label_tag }} {{ form.evento }}{% for e in form.evento.errors %}<span class="error">{{ e }}</span>{% endfor %}<span class="ayuda">En privada responden sus inscritos.</span></div>
+        <div data-ambito="O" class="as-campo ancho">{{ form.organo.label_tag }} {{ form.organo }}{% for e in form.organo.errors %}<span class="error">{{ e }}</span>{% endfor %}<span class="ayuda">En privada responden sus miembros vigentes.</span></div>
+      </div>
+      <div class="as-campo" style="margin-top:10px">{{ form.audiencia.label_tag }}<div class="en-opciones">{{ form.audiencia }}</div>
+        <span class="ayuda">Pública: cualquiera, sin identificarse. Privada: solo miembros del grupo, que se identifican. Mixta: miembros identificados y, además, cualquier persona.</span></div>
+    </fieldset>
+    <fieldset><legend>Opciones</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.anonima clase="ancho check" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.resultados_participantes clase="ancho check" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.abre %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.cierra %}
+    </div></fieldset></div>
+
+    <div class="as-card" style="margin-top:14px">
+      <h3>Preguntas</h3>
+      {% if bloqueada %}<div class="as-alerta" style="margin-top:0">La encuesta ya tiene respuestas: las preguntas no se pueden cambiar (sí los datos y opciones de arriba). Para otra versión use «Duplicar».</div>{% endif %}
+      <div id="preguntas"></div>
+      {% if not bloqueada %}<div class="en-agregar">{% for c, t in tipos %}<button type="button" data-tipo="{{ c }}">+ {{ t }}</button>{% endfor %}</div>{% endif %}
+      {{ form.preguntas_json }}
+    </div>
+    <div class="as-pie">
+      <a class="as-btn claro" href="{% if encuesta %}{% url 'encuesta_detalle' encuesta.id %}{% else %}{% url 'encuestas_lista' %}{% endif %}">Cancelar</a>
+      <button class="as-btn claro" type="submit">Guardar</button>
+      {% if not encuesta or encuesta.estado == 'B' %}<button class="as-btn primario" type="submit" name="publicar" value="1">Guardar y publicar</button>{% endif %}
+    </div>
+  </form>
+</div>
+{{ preguntas_lista|json_script:"datos-preguntas" }}{{ tipos_dict|json_script:"datos-tipos" }}
+<script>
+(function () {
+  const BLOQUEADA = {{ bloqueada|yesno:"true,false" }};
+  const TIPOS = JSON.parse(document.getElementById("datos-tipos").textContent);
+  let preguntas = JSON.parse(document.getElementById("datos-preguntas").textContent);
+  const caja = document.getElementById("preguntas"), oculto = document.getElementById("id_preguntas_json");
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const conOpciones = (t) => t === "U" || t === "M";
+
+  function pintar() {
+    caja.innerHTML = preguntas.length ? "" : '<div class="as-vacio">Agregue preguntas con los botones de abajo.</div>';
+    preguntas.forEach((p, i) => {
+      const d = document.createElement("div"); d.className = "en-preg"; d.dataset.i = i;
+      d.innerHTML = `<div class="fila"><span class="num">${i + 1}</span>
+          <input type="text" class="texto" data-campo="texto" value="${esc(p.texto)}" placeholder="Escriba la pregunta" ${BLOQUEADA ? "disabled" : ""}>
+          <select data-campo="tipo" ${BLOQUEADA ? "disabled" : ""}>${Object.entries(TIPOS).map(([c, t]) => `<option value="${c}" ${p.tipo === c ? "selected" : ""}>${t}</option>`).join("")}</select>
+          ${p.tipo === "E" ? `<label class="as-meta">de 1 a <select data-campo="escala_max" ${BLOQUEADA ? "disabled" : ""}>${[3,4,5,7,10].map((n) => `<option ${+p.escala_max === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : ""}
+          <label class="as-meta"><input type="checkbox" data-campo="obligatoria" ${p.obligatoria !== false ? "checked" : ""} ${BLOQUEADA ? "disabled" : ""}> Obligatoria</label>
+          ${BLOQUEADA ? "" : `<button type="button" class="mini" data-mover="-1" title="Subir">↑</button><button type="button" class="mini" data-mover="1" title="Bajar">↓</button><button type="button" class="mini" data-quitar title="Quitar">🗑</button>`}</div>
+        <div class="fila" style="margin:6px 0 0 42px"><input type="text" data-campo="ayuda" value="${esc(p.ayuda)}" placeholder="Aclaración (opcional)" style="flex:1; font-size:13px" ${BLOQUEADA ? "disabled" : ""}></div>
+        ${conOpciones(p.tipo) ? (p.opciones || []).map((o, j) => `<div class="opc"><span>${p.tipo === "U" ? "◯" : "☐"}</span><input type="text" data-opcion="${j}" value="${esc(o)}" placeholder="Opción ${j + 1}" ${BLOQUEADA ? "disabled" : ""}>${BLOQUEADA ? "" : `<button type="button" class="mini" data-quitar-opcion="${j}">✕</button>`}</div>`).join("")
+          + (BLOQUEADA ? "" : `<div class="opc"><button type="button" class="as-btn claro" data-agregar-opcion>+ Opción</button></div>`) : ""}`;
+      caja.appendChild(d);
+    });
+    oculto.value = JSON.stringify(preguntas);
+  }
+  function nueva(tipo) {
+    return {texto: "", ayuda: "", tipo, obligatoria: true, escala_max: 5,
+            opciones: conOpciones(tipo) ? ["", ""] : []};
+  }
+  document.querySelectorAll("[data-tipo]").forEach((b) => b.onclick = () => {
+    preguntas.push(nueva(b.dataset.tipo)); pintar();
+    caja.lastElementChild.querySelector("[data-campo=texto]").focus();
+  });
+  caja.addEventListener("input", (ev) => {
+    const d = ev.target.closest(".en-preg"); if (!d) return; const p = preguntas[d.dataset.i];
+    if (ev.target.dataset.opcion !== undefined) p.opciones[ev.target.dataset.opcion] = ev.target.value;
+    else if (ev.target.dataset.campo === "obligatoria") p.obligatoria = ev.target.checked;
+    else if (ev.target.dataset.campo) p[ev.target.dataset.campo] = ev.target.value;
+    oculto.value = JSON.stringify(preguntas);
+  });
+  caja.addEventListener("change", (ev) => {
+    const d = ev.target.closest(".en-preg"); if (!d) return; const p = preguntas[d.dataset.i];
+    if (ev.target.dataset.campo === "tipo") { if (conOpciones(p.tipo) && !(p.opciones || []).length) p.opciones = ["", ""]; pintar(); }
+    if (ev.target.dataset.campo === "escala_max") pintar();
+  });
+  caja.addEventListener("click", (ev) => {
+    const d = ev.target.closest(".en-preg"); if (!d) return; const i = +d.dataset.i, p = preguntas[i], b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.quitar !== undefined) preguntas.splice(i, 1);
+    else if (b.dataset.mover) { const j = i + +b.dataset.mover; if (j >= 0 && j < preguntas.length) [preguntas[i], preguntas[j]] = [preguntas[j], preguntas[i]]; }
+    else if (b.dataset.agregarOpcion !== undefined) p.opciones.push("");
+    else if (b.dataset.quitarOpcion !== undefined) p.opciones.splice(+b.dataset.quitarOpcion, 1);
+    pintar();
+  });
+  function ambito() {
+    const a = (document.querySelector("[name=ambito]:checked") || {}).value;
+    document.querySelectorAll("[data-ambito]").forEach((el) => el.hidden = el.dataset.ambito !== a);
+  }
+  document.querySelectorAll("[name=ambito]").forEach((r) => r.addEventListener("change", ambito));
+  document.getElementById("form-encuesta").addEventListener("submit", () => { oculto.value = JSON.stringify(preguntas); });
+  ambito(); pintar();
+})();
+</script>
+{% endblock content %}

@@ -1,0 +1,21 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/accesos/_estilos.html' %}
+<div class="as" style="max-width:1000px">
+  {% url 'perfiles_usuario' as v %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=v volver_texto="Perfiles" %}
+  <div class="as-cab"><div><h1>Perfil «{{ perfil.nombre }}»</h1><div class="sub">{{ org.nombre }} · {{ usuarios|length }} usuario{{ usuarios|length|pluralize }}</div></div></div>
+  {% include 'presbiterio/accesos/_tabs.html' %}
+  <form method="POST" class="as-card as-form" novalidate>
+    {% csrf_token %}
+    <div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.nombre %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.descripcion %}
+    </div>
+    <p class="ac-nota" style="margin-top:12px"><b>Módulos del perfil</b> · los cambios aplican de inmediato a sus usuarios.</p>
+    {% include 'presbiterio/accesos/_checks.html' %}
+    {% if usuarios %}<p class="ac-nota" style="margin-top:12px">Usuarios: {% for u in usuarios %}{{ u.usuario.get_full_name|default:u.usuario.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    <div class="as-pie"><a class="as-btn claro" href="{% url 'perfiles_usuario' %}">Cancelar</a>
+      <button class="as-btn primario" type="submit">Guardar perfil</button></div>
+  </form>
+</div>
+{% endblock content %}

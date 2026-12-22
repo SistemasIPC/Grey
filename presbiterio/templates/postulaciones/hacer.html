@@ -1,0 +1,147 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+{% include 'presbiterio/postulaciones/_estilos.html' %}
+
+<div class="pos">
+  <div class="barra-superior"><a href="{% url 'tablero_asamblea' %}">&#x1F860; Tablero de la asamblea</a></div>
+  <div class="pos-cabecera">
+    <div>
+      <h1>Hacer postulaciones</h1>
+      <div class="pos-sub">{{ asamblea }} · Postule candidatos por órgano (o por cargo) y active la postulación que se va a votar.</div>
+    </div>
+  </div>
+  {% include 'presbiterio/postulaciones/_pasos.html' with paso=2 %}
+
+  <div id="pos-avisos"></div>
+  <div class="pos-resumen">
+    <div class="pos-kpi"><span class="pos-sub">Puestos a elegir</span><b id="pos-puestos">0</b></div>
+    <div class="pos-kpi"><span class="pos-sub">Postulados</span><b id="pos-postulados">0</b></div>
+  </div>
+  <div id="pos-organos"></div>
+</div>
+<div class="pos-toast" id="pos-toast"></div>
+
+{{ datos|json_script:"pos-datos" }}
+<script>
+(function () {
+  const CSRF = "{{ csrf_token }}";
+  const URL_ACCION = "{% url 'postulacion_accion' asamblea.id 'ACCION' %}";
+  const URL_CONFIGURAR = "{% url 'postulacion_configurar' asamblea.id %}";
+  let datos = JSON.parse(document.getElementById("pos-datos").textContent);
+  const $ = id => document.getElementById(id);
+  const crear = (tag, props = {}, ...hijos) => {
+    const n = Object.assign(document.createElement(tag), props);
+    hijos.flat().forEach(h => h != null && h !== false && n.append(h));
+    return n;
+  };
+  let tTimer;
+  function toast(texto, error) {
+    const t = $("pos-toast");
+    t.textContent = texto; t.className = "pos-toast visible" + (error ? " error" : "");
+    clearTimeout(tTimer); tTimer = setTimeout(() => t.className = "pos-toast", 4500);
+  }
+  const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  const tipo = m => m.tipo ? crear("span", {className: "pos-tipo " + m.clase, textContent: m.tipo}) : null;
+
+  async function accion(nombre, cuerpo, confirmar) {
+    if (confirmar && !confirm(confirmar)) return;
+    try {
+      const r = await fetch(URL_ACCION.replace("ACCION", nombre), {method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF}, body: JSON.stringify(cuerpo)});
+      const j = await r.json().catch(() => ({message: "Error del servidor (" + r.status + ")"}));
+      if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo completar la acción");
+      datos = j; pintar(); toast(j.message);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  function bloqueRequisitos(o) {
+    const r = o.requisitos;
+    const chip = (texto, ok) => crear("span", {className: "pos-chip " + (ok ? "ok" : "aviso"), textContent: texto});
+    return crear("div", {className: "pos-chips"},
+      crear("span", {className: "pos-chip fuerte", textContent: `${plural(o.puestos, "puesto", "puestos")} a elegir`}),
+      r.ministros ? chip(`Ministros: ${o.postulados_ministros} de ${r.ministros} requeridos`, o.postulados_ministros >= r.ministros) : null,
+      r.ancianos ? chip(`Ancianos: ${o.postulados_ancianos} de ${r.ancianos} requeridos`, o.postulados_ancianos >= r.ancianos) : null);
+  }
+
+  function bloqueEleccion(o, e) {
+    const editable = datos.editable && e.editable;
+    const lista = e.candidatos.map(c => crear("div", {className: "pos-fila"},
+      crear("span", {className: "nombre"}, crear("b", {textContent: c.nombre}), " ", tipo(c),
+            e.votada ? crear("span", {className: c.elegido ? "pos-elegido" : "pos-sub",
+                                      textContent: ` · ${plural(c.votos, "voto", "votos")}${c.elegido ? " · ✓ ELEGIDO" : ""}`}) : null),
+      editable ? (() => {
+        const b = crear("button", {type: "button", className: "pos-btn peligro", textContent: "Quitar"});
+        b.addEventListener("click", () => accion("quitar", {candidato: c.id_candidato}, `¿Quitar la postulación de ${c.nombre}?`));
+        return b;
+      })() : null));
+
+    let agregar = null;
+    if (editable) {
+      const sel = crear("select", {},
+        crear("option", {value: "", textContent: e.disponibles.length ? "Seleccione un miembro para postular…" : "No hay más miembros disponibles"}),
+        ...e.disponibles.map(m => crear("option", {value: m.id, textContent: `${m.nombre}${m.tipo ? " · " + m.tipo : ""}`})));
+      const btn = crear("button", {type: "button", className: "pos-btn secundario", textContent: "Postular"});
+      btn.addEventListener("click", () => {
+        if (!sel.value) { toast("Seleccione el miembro a postular.", true); return; }
+        accion("agregar", {eleccion: e.id, miembro: Number(sel.value)});
+      });
+      agregar = crear("div", {className: "pos-agregar"}, sel, btn);
+    }
+
+    let boton = null;
+    if (datos.editable && !e.votada) {
+      boton = crear("button", {type: "button", className: e.activa ? "pos-btn secundario" : "pos-btn primario",
+                               textContent: e.activa ? "Desactivar" : "Activar votación"});
+      if (!e.activa && (e.alertas.length || datos.votacion_abierta)) boton.disabled = true;
+      boton.addEventListener("click", () => e.activa
+        ? accion("desactivar", {eleccion: e.id}, `¿Desactivar la postulación de ${e.nombre}?`)
+        : accion("activar", {eleccion: e.id}, `¿Activar la votación de ${e.nombre}? Quedará como la postulación activa en el tablero.`));
+    }
+
+    const estado = e.votada ? crear("span", {className: "pos-chip ok", textContent: "Votada"})
+                 : e.activa ? crear("span", {className: "pos-chip activa", textContent: "● ACTIVA"}) : null;
+    return crear("div", {className: "pos-eleccion" + (e.activa ? " activa" : "")},
+      crear("div", {className: "pos-el-cab"},
+        crear("div", {},
+          crear("b", {textContent: e.cargo ? `Cargo: ${e.cargo}` : "Postulados"}),
+          crear("span", {className: "pos-sub", textContent: ` · ${plural(e.puestos, "puesto", "puestos")} · ${plural(e.candidatos.length, "postulado", "postulados")}`})),
+        crear("div", {className: "pos-chips"}, estado, boton)),
+      e.votada && e.resultado ? crear("div", {className: "pos-sub",
+        textContent: `${e.resultado.tipo_votacion} · ${e.resultado.modalidad} · En blanco: ${e.resultado.en_blanco}${e.resultado.nota ? " · " + e.resultado.nota : ""}`}) : null,
+      !e.votada ? (e.alertas.length ? e.alertas.map(a => crear("div", {className: "pos-alerta", textContent: "⚠ " + a}))
+                                    : crear("div", {className: "pos-listo", textContent: "✓ Postulación completa: lista para votar."})) : null,
+      lista.length ? lista : crear("div", {className: "pos-sub", textContent: "Aún no hay postulados."}),
+      agregar);
+  }
+
+  function tarjeta(o) {
+    const r = o.requisitos;
+    return crear("section", {className: "pos-organo"},
+      crear("div", {className: "pos-org-cab"},
+        crear("div", {},
+          crear("h2", {textContent: o.nombre}),
+          crear("div", {className: "pos-sub", textContent:
+            `Salen ${r.salen} · permanecen ${r.permanecen} (${plural(r.permanecen_ministros, "ministro", "ministros")}, ${plural(r.permanecen_ancianos, "anciano", "ancianos")})`
+            + (o.eleccion_por_cargo ? " · Elección por cargo" : "")})),
+        bloqueRequisitos(o)),
+      crear("div", {className: "pos-cuerpo"}, o.elecciones.map(e => bloqueEleccion(o, e))));
+  }
+
+  function pintar() {
+    const avisos = [];
+    if (!datos.editable) avisos.push(crear("div", {className: "pos-aviso", textContent: "La asamblea está cerrada: solo consulta."}));
+    else if (!datos.sesion_en_curso) avisos.push(crear("div", {className: "pos-aviso", textContent: "Puede registrar postulados; para activar una votación debe haber una sesión en curso con quórum."}));
+    else if (!datos.quorum) avisos.push(crear("div", {className: "pos-aviso", textContent: "La sesión en curso no tiene quórum: no se puede activar una votación."}));
+    if (datos.votacion_abierta) avisos.push(crear("div", {className: "pos-aviso", textContent: "Hay una votación abierta en el tablero: no se puede cambiar la postulación activa."}));
+    $("pos-avisos").replaceChildren(...avisos);
+    $("pos-puestos").textContent = datos.total_puestos;
+    $("pos-postulados").textContent = datos.total_postulados;
+    $("pos-organos").replaceChildren(...(datos.organos.length ? datos.organos.map(tarjeta)
+      : [crear("div", {className: "pos-vacio"}, "No hay postulaciones configuradas. ",
+               crear("a", {href: URL_CONFIGURAR, textContent: "Configurar postulaciones"}))]));
+  }
+  pintar();
+})();
+</script>
+{% endblock content %}

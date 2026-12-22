@@ -1,0 +1,25 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/actas/_estilos.html' %}
+<div class="act">
+  <div class="barra-superior"><a href="{% url 'moderadores_asignacion' %}#iglesia-{{ iglesia.id }}">&#x1F860; Moderadores de las iglesias</a></div>
+  <h1>Historial de moderadores · {{ iglesia.nombre }}</h1>
+  <p class="nota">{{ historial|length }} moderador{{ historial|length|pluralize:"es" }} registrado{{ historial|length|pluralize }}.</p>
+  {% for m in historial %}
+    <section>
+      <div class="acciones" style="justify-content:space-between">
+        <h2>{{ m.moderador.nombre_completo }} {% if m.vigente %}<span class="chip ok">Actual</span>{% endif %}</h2>
+        <span class="nota">{{ m.fecha_inicio|date:"d/m/Y" }} – {% if m.fecha_fin %}{{ m.fecha_fin|date:"d/m/Y" }}{% else %}hoy{% endif %}</span>
+      </div>
+      <p class="nota">Asignado por {{ m.asignado_por|default:"—" }}{% if m.fecha_fin %} · Finalizó: {{ m.motivo_fin|default:"—" }}{% if m.finalizado_por %} ({{ m.finalizado_por }}){% endif %}{% endif %}</p>
+      {% for r in m.reportes.all %}
+        {% include 'presbiterio/moderadores/_reporte.html' with puede_editar=False %}
+      {% empty %}
+        <p class="nota">Sin reportes de seguimiento.</p>
+      {% endfor %}
+    </section>
+  {% empty %}
+    <section>La iglesia nunca ha tenido moderador.</section>
+  {% endfor %}
+</div>
+{% endblock content %}

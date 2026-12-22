@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{{ org.nombre|default:"Smart Cumberland" }}{% endblock %}</title>
+  <style>
+    body { margin:0; background:#f4f6fa; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#1f2933; }
+    .pb-banner { min-height:150px; background:linear-gradient(135deg, #1e293b, #1d4ed8); background-size:cover; background-position:center;
+                 position:relative; display:flex; align-items:flex-end; }
+    .pb-banner::before { content:""; position:absolute; inset:0; background:linear-gradient(to top, rgba(15,23,42,.75), rgba(15,23,42,.15)); }
+    .pb-banner > div { position:relative; color:#fff; padding:18px 22px; max-width:760px; width:100%; margin:0 auto; box-sizing:border-box; }
+    .pb-banner small { text-transform:uppercase; letter-spacing:.08em; opacity:.85; font-size:12px; }
+    .pb-banner h1 { margin:4px 0 0; font-size:26px; }
+    .pb-main { max-width:760px; margin:-10px auto 40px; padding:0 16px; position:relative; }
+    .pb-card { background:#fff; border:1px solid #e3e7ee; border-radius:16px; padding:22px 24px; box-shadow:0 8px 30px rgba(15,23,42,.06); margin-top:16px; }
+    .pb-card h2 { margin:0 0 6px; font-size:19px; }
+    .pb-sub { color:#66707c; font-size:14px; margin:0 0 14px; }
+    .pb-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .pb-chip { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.3); border-radius:999px; padding:3px 11px; font-size:12px; }
+    .pb-ok { text-align:center; padding:12px 0; } .pb-ok .ico { font-size:44px; }
+    .pb-dias { list-style:none; padding:0; margin:8px 0; display:flex; flex-wrap:wrap; gap:6px; }
+    .pb-dias li { background:#eef3ff; color:#1d4ed8; border-radius:999px; padding:4px 12px; font-size:13px; font-weight:600; }
+    .pb-checks ul, .pb-checks div[id] { list-style:none; padding:0; margin:4px 0; display:grid; gap:6px; }
+    .pb-checks div label { display:flex; gap:10px; align-items:center; border:1px solid #e3e7ee; border-radius:10px; padding:10px 12px; cursor:pointer; font-weight:500; }
+    .pb-checks div label:has(input:checked) { border-color:#1d4ed8; background:#eef3ff; }
+    .pb-checks input { width:18px; height:18px; }
+    .pb-pie { font-size:12px; color:#94a3b8; text-align:center; margin-top:18px; }
+    .as-campos { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    @media (max-width: 600px) { .as-campos { grid-template-columns:1fr; } .pb-card { padding:18px; } }
+  </style>
+</head>
+<body>
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<header class="pb-banner" {% if banner %}style="background-image:url('{{ banner }}'), linear-gradient(135deg, #1e293b, #1d4ed8)"{% endif %}>
+  <div>{% block cabecera %}{% if org %}<small>{{ org.get_tipo_display }}</small><h1>{{ org.nombre }}</h1>{% else %}<h1>Smart Cumberland</h1>{% endif %}{% endblock %}</div>
+</header>
+<main class="pb-main as">
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  {% block contenido %}{% endblock %}
+  <p class="pb-pie">{{ org.nombre|default:"Smart Cumberland" }}</p>
+</main>
+</body>
+</html>

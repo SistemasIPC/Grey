@@ -1,0 +1,141 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+{% include 'presbiterio/postulaciones/_estilos.html' %}
+
+<div class="pos">
+  <div class="barra-superior"><a href="{% url 'tablero_asamblea' %}">&#x1F860; Tablero de la asamblea</a></div>
+  <div class="pos-cabecera">
+    <div>
+      <h1>Configurar postulaciones</h1>
+      <div class="pos-sub">{{ asamblea }} · Marque los miembros cuyo puesto se elige en esta asamblea.</div>
+    </div>
+    <button type="button" class="pos-btn primario" id="pos-guardar">Guardar configuración</button>
+  </div>
+  {% include 'presbiterio/postulaciones/_pasos.html' with paso=1 %}
+
+  <div id="pos-avisos"></div>
+  <div class="pos-resumen">
+    <div class="pos-kpi"><span class="pos-sub">Total de postulaciones (todos los órganos)</span><b id="pos-total">0</b></div>
+    <div class="pos-kpi"><span class="pos-sub">Órganos con postulación</span><b id="pos-n-organos">0</b></div>
+  </div>
+  <div id="pos-organos"></div>
+</div>
+<div class="pos-toast" id="pos-toast"></div>
+
+{{ datos|json_script:"pos-datos" }}
+<script>
+(function () {
+  const CSRF = "{{ csrf_token }}";
+  const URL_GUARDAR = "{% url 'postulacion_configurar' asamblea.id %}";
+  let datos = JSON.parse(document.getElementById("pos-datos").textContent);
+  const $ = id => document.getElementById(id);
+  const crear = (tag, props = {}, ...hijos) => {
+    const n = Object.assign(document.createElement(tag), props);
+    hijos.flat().forEach(h => h != null && h !== false && n.append(h));
+    return n;
+  };
+  let tTimer;
+  function toast(texto, error) {
+    const t = $("pos-toast");
+    t.textContent = texto; t.className = "pos-toast visible" + (error ? " error" : "");
+    clearTimeout(tTimer); tTimer = setTimeout(() => t.className = "pos-toast", 4000);
+  }
+  const fecha = iso => iso ? iso.split("-").reverse().join("/") : "—";
+  const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+
+  // Estado local de las casillas: {id_miembro_organo: true/false}
+  let marcadas = {};
+  function cargarMarcadas() {
+    marcadas = {};
+    datos.organos.forEach(o => o.miembros.forEach(m => marcadas[m.id] = m.seleccionado));
+  }
+
+  function contar(o) { return o.miembros.filter(m => marcadas[m.id]).length; }
+
+  function actualizarTotales() {
+    const total = datos.organos.reduce((s, o) => s + contar(o), 0);
+    $("pos-total").textContent = total;
+    $("pos-n-organos").textContent = datos.organos.filter(o => contar(o) > 0).length;
+    datos.organos.forEach(o => {
+      const n = contar(o);
+      const chip = $("pos-cont-" + o.id);
+      if (chip) chip.textContent = `${plural(n, "seleccionado", "seleccionados")} · ${plural(n, "puesto", "puestos")} a elegir`;
+      if (o.eleccion_por_cargo) {
+        const porCargo = {};
+        o.miembros.filter(m => marcadas[m.id]).forEach(m => porCargo[m.cargo || "Sin cargo"] = (porCargo[m.cargo || "Sin cargo"] || 0) + 1);
+        const det = $("pos-cargos-" + o.id);
+        if (det) det.textContent = Object.keys(porCargo).length
+          ? "Por cargo: " + Object.entries(porCargo).map(([c, k]) => `${c} ${k}`).join(" · ") : "";
+      }
+    });
+  }
+
+  function tarjeta(o) {
+    const editable = datos.editable && !o.bloqueado;
+    const filas = o.miembros.map(m => {
+      const chk = crear("input", {type: "checkbox", checked: !!marcadas[m.id], disabled: !editable});
+      const fila = crear("label", {className: "pos-fila" + (marcadas[m.id] ? " marcada" : "")}, chk,
+        crear("span", {className: "nombre"}, crear("b", {textContent: m.nombre}), " ",
+              m.tipo ? crear("span", {className: "pos-tipo " + m.clase, textContent: m.tipo}) : null,
+              m.cargo ? crear("span", {className: "pos-sub", textContent: " · " + m.cargo}) : null),
+        crear("span", {className: "pos-sub", textContent: `${fecha(m.fecha_inicio)} – ${fecha(m.fecha_fin)}`}),
+        m.cumple ? crear("span", {className: "pos-chip aviso", textContent: `Cumple período ${datos.anio}`})
+                 : crear("span", {className: "pos-chip", textContent: "Continúa"}));
+      chk.addEventListener("change", () => {
+        marcadas[m.id] = chk.checked;
+        fila.classList.toggle("marcada", chk.checked);
+        actualizarTotales();
+      });
+      return fila;
+    });
+    const composicion = [
+      o.cantidad_miembros ? `${o.cantidad_miembros} miembros` : null,
+      o.cantidad_ministro ? `${o.cantidad_ministro} ministros` : null,
+      o.cantidad_ancianos ? `${o.cantidad_ancianos} ancianos` : null,
+    ].filter(Boolean).join(" · ");
+    return crear("section", {className: "pos-organo"},
+      crear("div", {className: "pos-org-cab"},
+        crear("div", {},
+          crear("h2", {textContent: o.nombre}),
+          crear("div", {className: "pos-sub", textContent: (composicion ? "Composición: " + composicion : "Sin composición definida")
+                                                        + (o.eleccion_por_cargo ? " · Elección por cargo" : "")}),
+          crear("div", {className: "pos-sub", id: "pos-cargos-" + o.id})),
+        crear("div", {className: "pos-chips"},
+          o.bloqueado ? crear("span", {className: "pos-chip aviso", textContent: "Ya activada o votada: no se modifica"}) : null,
+          crear("span", {className: "pos-chip fuerte", id: "pos-cont-" + o.id}))),
+      crear("div", {className: "pos-cuerpo"},
+        filas.length ? filas : crear("div", {className: "pos-vacio", textContent: "El órgano no tiene miembros vigentes."})));
+  }
+
+  function pintar() {
+    const avisos = [];
+    if (!datos.editable) avisos.push(crear("div", {className: "pos-aviso", textContent: "La asamblea está cerrada: solo consulta."}));
+    if (!datos.guardada && datos.organos.length)
+      avisos.push(crear("div", {className: "pos-aviso",
+        textContent: `Aún no se ha guardado la configuración. Se marcaron por defecto los miembros que cumplen período en ${datos.anio}.`}));
+    $("pos-avisos").replaceChildren(...avisos);
+    $("pos-organos").replaceChildren(...(datos.organos.length ? datos.organos.map(tarjeta)
+      : [crear("div", {className: "pos-vacio", textContent: "No hay órganos marcados como «de postulación» en el presbiterio."})]));
+    $("pos-guardar").disabled = !datos.editable || !datos.organos.length;
+    actualizarTotales();
+  }
+
+  $("pos-guardar").addEventListener("click", async function () {
+    const ids = Object.keys(marcadas).filter(k => marcadas[k]).map(Number);
+    this.disabled = true;
+    try {
+      const r = await fetch(URL_GUARDAR, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF},
+                                          body: JSON.stringify({vacantes: ids})});
+      const j = await r.json().catch(() => ({message: "Error del servidor (" + r.status + ")"}));
+      if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo guardar");
+      datos = j; cargarMarcadas(); pintar(); toast(j.message);
+    } catch (e) { toast(e.message, true); }
+    this.disabled = !datos.editable;
+  });
+
+  cargarMarcadas();
+  pintar();
+})();
+</script>
+{% endblock content %}

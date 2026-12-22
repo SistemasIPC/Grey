@@ -1,0 +1,200 @@
+{# Sistema de votación de la postulación activa (se incluye en el tablero de la asamblea) #}
+<style>
+  #dialogo-votacion-postulacion { border:0; border-radius:14px; padding:0; width:min(820px, 96vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #dialogo-votacion-postulacion::backdrop { background:rgba(15,23,42,.45); }
+  .vp-cand { display:grid; grid-template-columns:1fr 120px; gap:10px; align-items:center; padding:8px 4px; border-bottom:1px solid #eef0f3; }
+  .vp-cand.elegido { background:#e7f6ec; }
+  .vp-cand.empate { background:#fff7e6; }
+  .vp-cand input { width:100%; font-size:18px; text-align:center; padding:5px; border:1px solid #d9dde3; border-radius:8px; }
+  .vp-barra { height:8px; border-radius:4px; background:#e5e7eb; margin-top:4px; overflow:hidden; }
+  .vp-barra span { display:block; height:100%; background:#1d4ed8; }
+  .vp-num { font-size:24px; font-weight:700; text-align:center; }
+  .vp-etq { font-size:11px; font-weight:700; margin-left:6px; }
+  .vp-etq.elegido { color:#067647; } .vp-etq.empate { color:#8a5a00; }
+</style>
+
+<dialog id="dialogo-votacion-postulacion">
+  <div class="dv-cab">
+    <h3 id="vp-titulo"></h3>
+    <div class="dv-sub" id="vp-sub"></div>
+  </div>
+  <div class="dv-cuerpo" id="vp-cuerpo"></div>
+  <div class="dv-pie">
+    <button type="button" class="btn btn-secondary" id="vp-volver">Volver</button>
+    <button type="button" class="btn btn-warning reiniciar-votacion-postulacion">Reiniciar votación</button>
+    <button type="button" class="btn btn-primary" id="vp-registrar">Cerrar votación</button>
+  </div>
+</dialog>
+{{ proceso_postulacion|json_script:"datos-votacion-postulacion" }}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const dlg = document.getElementById("dialogo-votacion-postulacion");
+  let vp = JSON.parse(document.getElementById("datos-votacion-postulacion").textContent);
+  if (!dlg || !vp) return;
+  const CSRF = "{{ csrf_token }}";
+  const URL = {
+    estado: "{% url 'votacion_postulacion_estado' %}", modalidad: "{% url 'votacion_postulacion_modalidad' %}",
+    registrar: "{% url 'votacion_postulacion_registrar' %}", reiniciar: "{% url 'votacion_postulacion_reiniciar' %}",
+  };
+  const $ = id => document.getElementById(id);
+  const crear = (tag, props = {}, ...hijos) => {
+    const n = Object.assign(document.createElement(tag), props);
+    hijos.flat().forEach(h => h != null && h !== false && n.append(h));
+    return n;
+  };
+  const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  async function postJSON(url, cuerpo) {
+    const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF},
+                                body: JSON.stringify(cuerpo || {})});
+    const j = await r.json().catch(() => ({message: "Error del servidor (" + r.status + ")"}));
+    if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo completar la acción");
+    return j;
+  }
+
+  // Mismo cálculo que el servidor: los más votados (con votos) ocupan los puestos; empate por el último puesto
+  function elegidos(conteo, puestos) {
+    const orden = Object.entries(conteo).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    if (orden.length <= puestos) return {elegidos: orden.map(([id]) => +id), empatados: []};
+    const corte = orden[puestos - 1][1];
+    if (orden[puestos][1] === corte)
+      return {elegidos: orden.filter(([, v]) => v > corte).map(([id]) => +id), empatados: orden.filter(([, v]) => v === corte).map(([id]) => +id)};
+    return {elegidos: orden.slice(0, puestos).map(([id]) => +id), empatados: []};
+  }
+  function resumenElegidos(res) {
+    const nombre = id => (vp.candidatos.find(c => c.id === id) || {}).nombre;
+    if (res.empatados.length)
+      return crear("div", {className: "vt-aviso", textContent: `Empate por el último puesto entre ${res.empatados.map(nombre).join(", ")}: no se puede cerrar; reinicie la votación.`});
+    if (!res.elegidos.length) return crear("div", {className: "dv-sugerencia", textContent: "Aún no hay elegidos."});
+    const faltan = vp.eleccion.puestos - res.elegidos.length;
+    return crear("div", {className: "dv-sugerencia"},
+      crear("b", {textContent: "Quedarían elegidos: "}), res.elegidos.map(nombre).join(", "),
+      faltan > 0 ? ` (quedan ${plural(faltan, "puesto", "puestos")} sin cubrir)` : "");
+  }
+
+  let nota = "";
+  const manual = {votos: {}, en_blanco: 0};
+  function notaCampo() {
+    const t = crear("textarea", {rows: 2, value: nota, style: "width:100%"});
+    t.addEventListener("input", () => nota = t.value);
+    return crear("div", {style: "margin-top:10px"}, crear("label", {textContent: "Nota (descripción de la votación)"}), t);
+  }
+
+  function vistaManual() {
+    const resumen = crear("div");
+    const total = crear("p", {className: "dv-sub"});
+    const filas = {};
+    const actualizar = () => {
+      const conteo = Object.fromEntries(vp.candidatos.map(c => [c.id, manual.votos[c.id] || 0]));
+      const res = elegidos(conteo, vp.eleccion.puestos);
+      vp.candidatos.forEach(c => {
+        filas[c.id].className = "vp-cand" + (res.elegidos.includes(c.id) ? " elegido" : res.empatados.includes(c.id) ? " empate" : "");
+      });
+      const maximo = Math.max(...Object.values(conteo), 0);
+      // mismo límite que el servidor: cada asistente emite hasta max_votos marcas (o una por candidato)
+      const papeletas = vp.presentes * (vp.max_votos || vp.candidatos.length);
+      const suma = Object.values(conteo).reduce((a, b) => a + b, 0) + manual.en_blanco;
+      const excede = maximo > vp.presentes || manual.en_blanco > vp.presentes || suma > papeletas;
+      total.replaceChildren(`Total: ${suma} de máximo ${papeletas} votos (${vp.presentes} asistentes habilitados · ${vp.tipo_votacion_display.toLowerCase()}).`,
+        excede ? crear("span", {className: "dv-exceso", textContent: " Supera lo que pueden emitir los asistentes habilitados."}) : "");
+      resumen.replaceChildren(resumenElegidos(res));
+      $("vp-registrar").disabled = excede || res.empatados.length > 0;
+    };
+    const lista = vp.candidatos.map(c => {
+      const inp = crear("input", {type: "number", min: 0, value: manual.votos[c.id] || 0});
+      inp.addEventListener("input", () => { manual.votos[c.id] = Math.max(0, parseInt(inp.value || "0", 10) || 0); actualizar(); });
+      filas[c.id] = crear("div", {className: "vp-cand"},
+        crear("div", {}, crear("b", {textContent: c.nombre}), crear("div", {className: "dv-sub", textContent: c.tipo})), inp);
+      return filas[c.id];
+    });
+    const blanco = crear("input", {type: "number", min: 0, value: manual.en_blanco});
+    blanco.addEventListener("input", () => { manual.en_blanco = Math.max(0, parseInt(blanco.value || "0", 10) || 0); actualizar(); });
+    setTimeout(actualizar);
+    return crear("div", {},
+      crear("p", {className: "dv-sub", textContent: "Digite los votos que obtuvo cada candidato en la asamblea."}),
+      lista, crear("div", {className: "vp-cand"}, crear("div", {}, crear("b", {textContent: "Votos en blanco"})), blanco),
+      total, resumen, notaCampo());
+  }
+
+  function vistaSistema() {
+    const max = Math.max(1, ...vp.candidatos.map(c => c.votos));
+    const res = {elegidos: vp.elegidos_parcial || [], empatados: vp.empatados || []};
+    $("vp-registrar").disabled = res.empatados.length > 0 || !vp.votaron;
+    const filas = vp.candidatos.map(c => {
+      const estado = res.elegidos.includes(c.id) ? "elegido" : res.empatados.includes(c.id) ? "empate" : "";
+      return crear("div", {className: "vp-cand " + estado},
+        crear("div", {}, crear("b", {textContent: c.nombre}),
+          estado ? crear("span", {className: "vp-etq " + estado, textContent: estado === "elegido" ? "ELEGIDO" : "EMPATE"}) : null,
+          crear("div", {className: "dv-sub", textContent: c.tipo}),
+          crear("div", {className: "vp-barra"}, crear("span", {style: `width:${100 * c.votos / max}%`}))),
+        crear("div", {className: "vp-num", textContent: c.votos}));
+    });
+    const quien = vp.votos.map(f => crear("tr", {className: f.voto ? "" : "pendiente"},
+      crear("td", {textContent: f.asistente}), crear("td", {textContent: f.tipo_miembro}),
+      crear("td", {textContent: f.voto ? "Votó" : "Pendiente"}), crear("td", {textContent: f.hora})));
+    return crear("div", {},
+      crear("p", {}, crear("span", {className: "dv-vivo"}), `En vivo · votaron ${vp.votaron} de ${vp.presentes} asistentes presentes`),
+      filas, crear("div", {className: "vp-cand"}, crear("div", {}, crear("b", {textContent: "En blanco"})), crear("div", {className: "vp-num", textContent: vp.en_blanco})),
+      resumenElegidos(res),
+      crear("table", {className: "dv-tabla"},
+        crear("thead", {}, crear("tr", {}, ...["Asistente", "Tipo", "Estado", "Hora"].map(h => crear("th", {textContent: h})))),
+        crear("tbody", {}, quien)),
+      crear("p", {className: "dv-sub", textContent: "El voto es secreto: la mesa ve quién votó, no por quién."}),
+      notaCampo());
+  }
+
+  function pintar() {
+    $("vp-titulo").textContent = `Votación: ${vp.eleccion.nombre} · Intento ${vp.intento}`;
+    const etq = $("vp-intento"); if (etq) etq.textContent = `· Intento ${vp.intento}`;
+    $("vp-sub").textContent = `${plural(vp.eleccion.puestos, "puesto", "puestos")} · ${vp.tipo_votacion_display}: ${vp.instruccion} · ${vp.sesion} · ${vp.modalidad_display}`;
+    $("vp-registrar").disabled = false;
+    $("vp-cuerpo").replaceChildren(vp.modalidad === "S" ? vistaSistema() : vistaManual());
+  }
+
+  let sondeo = null;
+  async function refrescar() {
+    try {
+      const j = await (await fetch(URL.estado, {headers: {"Accept": "application/json"}})).json();
+      if (!j.proceso) { clearInterval(sondeo); dlg.close(); location.reload(); return; }
+      vp = j.proceso;
+      if (vp.modalidad === "S") pintar();
+    } catch (_) { /* reintenta */ }
+  }
+  function reiniciarLocal() { nota = ""; manual.votos = {}; manual.en_blanco = 0; }
+
+  $("ir-votacion-postulacion").addEventListener("click", () => {
+    reiniciarLocal(); pintar(); dlg.showModal();
+    if (vp.modalidad === "S") { refrescar(); sondeo = setInterval(refrescar, 2000); }
+  });
+  dlg.addEventListener("close", () => clearInterval(sondeo));
+  $("vp-volver").addEventListener("click", () => dlg.close());
+
+  $("vp-registrar").addEventListener("click", async function () {
+    const cuerpo = vp.modalidad === "S" ? {nota} : {votos: manual.votos, en_blanco: manual.en_blanco, nota};
+    if (!confirm(`¿Cerrar definitivamente la votación de ${vp.eleccion.nombre}? Ya no se podrá repetir.`)) return;
+    this.disabled = true;
+    try { const j = await postJSON(URL.registrar, cuerpo); alert(j.message); location.reload(); }
+    catch (e) { alert(e.message); this.disabled = false; }
+  });
+
+  document.querySelectorAll(".reiniciar-votacion-postulacion").forEach(b => b.addEventListener("click", async function () {
+    const n = vp.votaron || 0;
+    const votos = vp.modalidad === "S" && n ? ` Se descartarán ${plural(n, "voto", "votos")} y los asistentes podrán votar de nuevo.` : "";
+    if (!confirm(`¿Reiniciar la votación de ${vp.eleccion.nombre}?${votos} Se abrirá el intento ${vp.intento + 1}.`)) return;
+    this.disabled = true;
+    try {
+      const j = await postJSON(URL.reiniciar);
+      vp = j.proceso; reiniciarLocal();
+      if (dlg.open) pintar();
+      $("vp-intento").textContent = `· Intento ${vp.intento}`;
+      alert(j.message);
+    } catch (e) { alert(e.message); }
+    this.disabled = false;
+  }));
+
+  document.querySelectorAll("input[name=modalidad-postulacion]").forEach(r => r.addEventListener("change", async () => {
+    try { const j = await postJSON(URL.modalidad, {modalidad: r.value}); vp = j.proceso; }
+    catch (e) { alert(e.message); location.reload(); }
+  }));
+});
+</script>

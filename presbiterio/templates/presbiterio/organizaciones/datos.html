@@ -1,0 +1,21 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/organizaciones/_estilos.html' %}
+<div class="as" style="max-width:760px">
+  {% url 'configuracion_presbiterio' as v %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=v volver_texto="Configuración del presbiterio" %}
+  <div class="as-cab"><div><h1>Datos del presbiterio</h1>
+    <div class="sub">{{ org.nombre }} · código <span class="og-codigo">{{ org.codigo }}</span>{% if org.organizacion_padre %} · {{ org.organizacion_padre.nombre }}{% endif %}</div></div></div>
+  <form method="POST" class="as-card as-form" novalidate>
+    {% csrf_token %}
+    <div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.descripcion clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.direccion clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.telefono %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.correo %}
+    </div>
+    <p class="ayuda" style="color:#66707c">El nombre, el tipo y el sínodo los administra el superusuario del sistema.</p>
+    <div class="as-pie"><a class="as-btn claro" href="{% url 'configuracion_presbiterio' %}">Cancelar</a>
+      <button class="as-btn primario" type="submit">Guardar</button></div>
+  </form>
+</div>
+{% endblock content %}

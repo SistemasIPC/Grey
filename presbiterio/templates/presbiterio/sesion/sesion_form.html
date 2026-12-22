@@ -1,0 +1,20 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<div class="barra-superior">
+    <h1>{% if object %}Editar sesión {{ object.numero }}{% else %}Nueva sesión (n.º {{ proximo_numero }}){% endif %} – {{ asamblea }}</h1>
+    <a href="{% url 'sesiones' asamblea.id %}">&#x1F860; Volver</a>
+</div>
+
+<div class="cuerpo-tarjeta">
+    {% if object and object.estado != 'PR' %}
+        <p><b>Atención:</b> esta sesión ya fue iniciada ({{ object.get_estado_display }}).
+        Los cambios solo afectan la configuración; las horas reales registradas no se modifican.</p>
+    {% endif %}
+    <form method="POST">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <input class="boton" type="submit" value="Guardar">
+    </form>
+</div>
+{% endblock content %}

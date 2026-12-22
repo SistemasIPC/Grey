@@ -1,0 +1,81 @@
+{% extends 'presbiterio/publico/_base.html' %}
+{% block titulo %}Inscripción · {{ asamblea.titulo }}{% endblock %}
+{% block cabecera %}
+  <small>{{ org.nombre }} · Inscripción a la asamblea</small><h1>{{ asamblea.titulo }}</h1>
+  <div class="pb-chips"><span class="pb-chip">N.º {{ asamblea.numero }}</span>
+    {% if asamblea.id_tipo %}<span class="pb-chip">{{ asamblea.id_tipo }}</span>{% endif %}
+    <span class="pb-chip">{{ asamblea.fecha_inicio|date:"d/m/Y" }}{% if asamblea.fecha_fin != asamblea.fecha_inicio %} – {{ asamblea.fecha_fin|date:"d/m/Y" }}{% endif %}</span>
+    {% if asamblea.id_modalidad %}<span class="pb-chip">{{ asamblea.id_modalidad }}</span>{% endif %}</div>
+{% endblock %}
+{% block contenido %}
+
+{% if paso == "cerrada" %}
+  <div class="pb-card pb-ok"><div class="ico">🔒</div><h2>La inscripción no está disponible</h2>
+    <p class="pb-sub">Solo es posible inscribirse mientras la asamblea está programada
+      (estado actual: {{ asamblea.id_estado|default:"sin estado" }}). Comuníquese con la secretaría del presbiterio.</p></div>
+
+{% elif paso == "listo" %}
+  <div class="pb-card pb-ok"><div class="ico">✅</div><h2>¡Inscripción registrada!</h2>
+    <p class="pb-sub">{{ inscripcion.asistente.id_miembro.nombre }}, quedó inscrito(a) en la asamblea{% if inscripcion.miembro_nuevo %}
+      y registrado(a) como miembro del presbiterio. Ya puede iniciar sesión con su usuario{% endif %}.</p>
+    <p style="margin:0">Asistirá:</p><ul class="pb-dias" style="justify-content:center">{% for d in dias_elegidos %}<li>{{ d }}</li>{% endfor %}</ul>
+    {% if correo_aviso %}<p class="pb-sub">📧 Le enviamos la confirmación a <b>{{ correo_aviso }}</b>.</p>{% endif %}</div>
+
+{% elif paso == "ya_inscrito" %}
+  <div class="pb-card pb-ok"><div class="ico">ℹ️</div><h2>{{ nombre }}, ya está inscrito(a)</h2>
+    {% if dias_elegidos %}<p style="margin:0">Días registrados:</p><ul class="pb-dias" style="justify-content:center">{% for d in dias_elegidos %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+    <p class="pb-sub">Si necesita cambiar su inscripción, comuníquese con la secretaría del presbiterio.</p>
+    <form method="POST">{% csrf_token %}<input type="hidden" name="accion" value="cambiar">
+      <button class="as-btn claro" type="submit">Inscribir a otra persona</button></form></div>
+
+{% elif paso == "identificar" %}
+  <form method="POST" class="pb-card as-form">
+    {% csrf_token %}<input type="hidden" name="accion" value="identificar">
+    <h2>Inscríbase a la asamblea</h2>
+    <p class="pb-sub">Digite su número de identificación. Si ya es miembro del presbiterio lo reconoceremos; si no,
+      podrá registrarse como miembro en el siguiente paso.</p>
+    <div class="as-campo"><label for="identificacion">Número de identificación</label>
+      <input id="identificacion" name="identificacion" required autofocus autocomplete="off" inputmode="text" maxlength="20"></div>
+    <p class="pb-sub" style="margin-top:12px">Días de la asamblea: {% for d in dias %}{{ d }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    <div class="as-pie"><button class="as-btn primario" type="submit">Continuar</button></div>
+  </form>
+
+{% else %}
+  <form method="POST" class="pb-card as-form" novalidate>
+    {% csrf_token %}<input type="hidden" name="accion" value="inscribir">
+    {% if miembro %}
+      <h2>Hola, {{ nombre }}</h2>
+      <p class="pb-sub">La identificación <b>{{ identificacion }}</b> corresponde a un miembro del presbiterio. Indique su asistencia.</p>
+    {% else %}
+      <h2>Regístrese como miembro</h2>
+      <p class="pb-sub">La identificación <b>{{ identificacion }}</b> no está registrada como miembro de {{ org.nombre }}.
+        Complete sus datos: quedará registrado(a) como miembro, con su usuario de acceso, e inscrito(a) en la asamblea.</p>
+      {% if form_miembro.non_field_errors %}<div class="as-alerta">{% for e in form_miembro.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+      <fieldset><legend>Sus datos</legend><div class="as-campos">
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.nombre %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.apellido %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.identificacion %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.celular %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.id_tipo %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.correo %}
+      </div></fieldset>
+      <fieldset><legend>Acceso al sistema</legend><div class="as-campos">
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.usuario clase="ancho" %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.password1 %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form_miembro.password2 %}
+      </div></fieldset>
+    {% endif %}
+    <fieldset><legend>Asistencia</legend>
+      <div class="as-campo pb-checks">{{ form.dias.label_tag }} {{ form.dias }}
+        {% for e in form.dias.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+      <div class="as-campos" style="margin-top:12px">
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.contraindicaciones clase="ancho" %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.recomendaciones clase="ancho" %}
+      </div></fieldset>
+    <div class="as-pie">
+      <button class="as-btn claro" type="submit" name="accion" value="cambiar" formnovalidate>Cambiar identificación</button>
+      <button class="as-btn primario" type="submit">{% if miembro %}Inscribirme{% else %}Registrarme e inscribirme{% endif %}</button>
+    </div>
+  </form>
+{% endif %}
+{% endblock %}

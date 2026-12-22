@@ -1,0 +1,21 @@
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<style>
+  .og-tipo { display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; letter-spacing:.02em; }
+  .og-tipo.G { background:#f3e8ff; color:#6b21a8; } .og-tipo.S { background:#e0f2fe; color:#075985; } .og-tipo.P { background:#eef3ff; color:#1d4ed8; }
+  .og-kpis { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin:0 0 14px; }
+  .og-kpi { border:1px solid var(--borde); border-radius:12px; padding:10px 14px; background:#fff; text-decoration:none; color:inherit; }
+  .og-kpi b { display:block; font-size:22px; } .og-kpi span { font-size:12px; color:var(--tenue); }
+  .og-kpi.sel { border-color:var(--primario); box-shadow:0 0 0 1px var(--primario); }
+  .og-codigo { font-family:ui-monospace, Menlo, monospace; font-size:13px; background:var(--suave); padding:2px 7px; border-radius:6px; }
+  .og-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:10px; }
+  .og-dato { border:1px solid var(--borde); border-radius:12px; padding:10px 12px; background:#fff; }
+  .og-dato small { display:block; font-size:11px; text-transform:uppercase; color:var(--tenue); letter-spacing:.04em; }
+  .og-dato b { font-size:20px; }
+  .og-carpetas { list-style:none; padding:0; margin:8px 0; font-family:ui-monospace, Menlo, monospace; font-size:12.5px; }
+  .og-carpetas li { padding:4px 0; border-bottom:1px dashed #eef0f3; display:flex; gap:8px; }
+  .og-carpetas .no { color:var(--peligro); } .og-carpetas .si { color:var(--ok); }
+  .og-ficha dt { font-size:12px; color:var(--tenue); margin-top:8px; } .og-ficha dd { margin:2px 0 0; }
+  .og-dos { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; }
+  .og-ruta { font-size:13px; color:var(--tenue); } .og-ruta a { color:inherit; }
+  @media (max-width: 860px) { .og-dos { grid-template-columns:1fr; } .og-kpis { grid-template-columns:1fr; } }
+</style>

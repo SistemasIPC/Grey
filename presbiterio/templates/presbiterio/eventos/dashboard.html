@@ -1,0 +1,49 @@
+{% extends 'presbiterio/principal.html' %}
+{% load eventos_tags %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as">
+  {% include 'presbiterio/eventos/_cabecera_evento.html' with tab='dashboard' %}
+  <div class="ev-cifras">
+    <div><b>{{ r.inscritos }}</b><span>inscritos{% if r.capacidad %} · {{ r.cupos }} cupo{{ r.cupos|pluralize }} libre{{ r.cupos|pluralize }} de {{ r.capacidad }}{% else %} · sin límite{% endif %}</span></div>
+    <div class="ok"><b>{{ r.asistieron }}</b><span>asistieron al menos un día</span></div>
+    <div><b>{{ r.todos_los_dias }}</b><span>asistieron todos los días</span></div>
+    <div><b>{{ r.miembros }}</b><span>miembros · {{ r.particulares }} particular{{ r.particulares|pluralize:"es" }}</span></div>
+  </div>
+  <div class="as-card">
+    <h3 style="margin:0 0 10px">Asistencia por día</h3>
+    {% if r.dias %}
+    <table class="ev-tabla"><tbody>
+      {% for d in r.dias %}<tr><td style="width:200px"><b>{{ d.dia.fecha|dia_medio }}</b>
+        <div class="as-meta">{% if d.dia.hora_inicio %}{{ d.dia.hora_inicio|time:"H:i" }}{% if d.dia.hora_fin %} – {{ d.dia.hora_fin|time:"H:i" }}{% endif %}{% else %}Sin horario{% endif %}</div></td>
+        <td><div class="ev-barra ok" style="height:14px"><span style="width:{{ d.porcentaje }}%"></span></div></td>
+        <td class="num" style="width:150px"><b>{{ d.asistentes }}</b> de {{ r.inscritos }} · {{ d.porcentaje }}%</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="as-meta">El evento no tiene días programados.</p>{% endif %}
+  </div>
+
+  <div class="as-card" style="margin-top:14px">
+    <div style="display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap">
+      <h3 style="margin:0">Inscritos</h3>
+      <form method="get" style="display:flex; gap:6px"><input type="search" name="q" value="{{ q }}" placeholder="Nombre o identificación" style="padding:7px 10px; border:1px solid var(--borde); border-radius:8px">
+        <button class="as-btn claro">Buscar</button></form>
+    </div>
+    <table class="ev-tabla" style="margin-top:10px">
+      <thead><tr><th>Persona</th><th>Identificación</th><th>Tipo</th>{% for d in r.dias %}<th class="centro" title="{{ d.dia.fecha|date:'d/m/Y' }}">{{ d.dia.fecha|date:"d/m" }}</th>{% endfor %}<th class="num">Días</th><th></th></tr></thead>
+      <tbody>
+      {% for x in pagina %}{% with i=x.inscripcion %}
+        <tr><td><b>{{ i.nombre_completo }}</b>{% if i.celular %}<div class="as-meta">{{ i.celular }}{% if i.correo %} · {{ i.correo }}{% endif %}</div>{% endif %}</td>
+          <td>{{ i.identificacion }}</td>
+          <td>{% if i.es_particular %}<span class="as-chip aviso">Particular</span>{% else %}<span class="as-chip">{{ i.miembro.id_tipo|default:"Miembro" }}</span>{% endif %}</td>
+          {% for d in r.dias %}<td class="centro">{% if d.dia.id in x.dias %}<span class="ev-dot si">✔</span>{% else %}<span class="ev-dot no">·</span>{% endif %}</td>{% endfor %}
+          <td class="num"><b>{{ x.asistidos }}</b>/{{ r.num_dias }}</td>
+          <td>{% if not x.asistidos %}<form method="post" onsubmit="return confirm('¿Cancelar la inscripción de {{ i.nombre_completo|escapejs }}?')">{% csrf_token %}
+            <input type="hidden" name="accion" value="cancelar_inscripcion"><input type="hidden" name="inscripcion" value="{{ i.id }}">
+            <button class="as-ico borrar" title="Cancelar inscripción">✕</button></form>{% endif %}</td></tr>
+      {% endwith %}{% empty %}<tr><td colspan="{{ r.num_dias|add:5 }}" class="as-vacio">{% if q %}Nadie coincide con «{{ q }}».{% else %}Todavía no hay inscritos.{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+  </div>
+</div>
+{% endblock content %}

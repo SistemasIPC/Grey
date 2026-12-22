@@ -1,0 +1,34 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/accesos/_estilos.html' %}
+<div class="as" style="max-width:1000px">
+  {% url 'usuarios_presbiterio' as v %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=v volver_texto="Usuarios" %}
+  <div class="as-cab"><div><h1>{{ up.usuario.get_full_name|default:up.usuario.username }}</h1>
+    <div class="sub">{{ up.usuario.username }} · {{ org.nombre }}
+      {% if up.superusuario %}<span class="as-chip" style="background:#fef3c7; color:#92400e">★ Superusuario</span>{% endif %}
+      {% if not up.activo %}<span class="as-chip cerrada">Inactivo</span>{% endif %}</div></div></div>
+  {% include 'presbiterio/accesos/_tabs.html' %}
+
+  {% if up.superusuario %}<div class="ac-aviso">Es el superusuario de la organización: usa todos los módulos habilitados, sin importar su perfil.</div>
+  {% elif not up.activo %}<div class="ac-aviso">El usuario está inactivo en la organización: no tiene acceso a ningún módulo.</div>{% endif %}
+
+  <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:14px; align-items:start">
+    <form method="POST" class="as-card as-form">
+      {% csrf_token %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.perfil %}
+      {% if perfil_modulos %}<div class="ac-mods" style="margin:-4px 0 10px">{% for m in perfil_modulos %}<span class="ac-mod">{{ m }}</span>{% endfor %}</div>{% endif %}
+      <p class="ac-nota" style="margin-top:12px"><b>Módulos extra</b> · además de los de su perfil, solo para esta persona.</p>
+      {% include 'presbiterio/accesos/_checks.html' %}
+      <div class="as-pie"><button class="as-btn primario" type="submit">Guardar accesos</button></div>
+    </form>
+    <div class="as-card">
+      <h2 style="margin:0 0 4px; font-size:16px">Lo que puede usar hoy <span class="as-chip">{{ total }}</span></h2>
+      <p class="ac-nota">Incluye los módulos que obtiene por su cargo vigente en un órgano.</p>
+      {% for seccion, mods in detalle %}
+        <div style="margin-bottom:8px"><b style="font-size:12px; text-transform:uppercase; color:#66707c">{{ seccion }}</b>
+          {% for nombre, motivos in mods %}<div style="padding:3px 0">✓ {{ nombre }}{% if motivos %} <span class="ac-origen">· {{ motivos|join:", " }}</span>{% endif %}</div>{% endfor %}</div>
+      {% empty %}<p class="ac-nota">Ningún módulo: asígnele un perfil o módulos extra.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock content %}

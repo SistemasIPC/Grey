@@ -1,0 +1,12 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<div class="as" style="max-width:620px">
+  <div class="as-card" style="text-align:center; margin-top:30px; padding:34px 28px">
+    <div style="font-size:42px">🔒</div>
+    <h1 style="font-size:22px; margin:8px 0">No tiene acceso a este módulo</h1>
+    <p style="color:#66707c">{{ mensaje }}</p>
+    <a class="as-btn primario" href="{% url 'menu_principal_presbiterio' %}">Ir al inicio</a>
+  </div>
+</div>
+{% endblock content %}

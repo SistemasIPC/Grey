@@ -1,0 +1,381 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<style>
+  .org { --borde:#d9dde3; --suave:#f5f7fa; --texto:#1f2933; --tenue:#66707c; --primario:#1d4ed8; --peligro:#b42318; --ok:#067647; --aviso:#8a5a00;
+         color:var(--texto); font-size:14px; max-width:1200px; margin:0 auto; }
+  .org * { box-sizing:border-box; }
+  .org-cabecera { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin:12px 0; }
+  .org-cabecera h1 { margin:0; font-size:22px; }
+  .org select, .org input[type=search], .org input[type=date], .org textarea {
+      padding:7px 9px; border:1px solid var(--borde); border-radius:8px; font:inherit; background:#fff; }
+  .org-chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 14px; }
+  .org-chip { padding:3px 10px; border-radius:999px; background:var(--suave); border:1px solid var(--borde); font-size:12px; }
+  .org-chip.fuerte { background:#e8efff; border-color:#c3d4ff; color:var(--primario); font-weight:600; }
+  .org-chip.lleno { background:#fff7e6; border-color:#f5d79e; color:var(--aviso); font-weight:600; }
+  .org-chip.vigente { background:#e7f6ec; border-color:#abe0bf; color:var(--ok); }
+  .org-aviso { padding:10px 14px; border-radius:8px; margin-bottom:12px; background:#fff7e6; border:1px solid #f5d79e; }
+  .org-barra { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .org-pestanas { display:inline-flex; border:1px solid var(--borde); border-radius:8px; overflow:hidden; }
+  .org-pestanas button { border:0; background:#fff; padding:7px 12px; font:inherit; cursor:pointer; }
+  .org-pestanas button.activa { background:var(--primario); color:#fff; }
+  .org-btn { border:0; border-radius:8px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  .org-btn.primario { background:var(--primario); color:#fff; }
+  .org-btn.primario:disabled { background:#9db3ec; cursor:not-allowed; }
+  .org-btn.secundario { background:var(--suave); border:1px solid var(--borde); color:var(--texto); }
+  .org-tabla { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--borde); border-radius:12px; overflow:hidden; }
+  .org-tabla th, .org-tabla td { padding:9px 12px; border-bottom:1px solid #eef0f3; text-align:left; vertical-align:middle; }
+  .org-tabla th { background:var(--suave); font-size:12px; text-transform:uppercase; color:var(--tenue); }
+  .org-tabla tr.historico td { color:var(--tenue); }
+  .org-sub { font-size:12px; color:var(--tenue); }
+  .org-acciones { white-space:nowrap; text-align:right; }
+  .org-acciones button { border:1px solid transparent; background:none; border-radius:6px; padding:4px 8px; cursor:pointer; font:inherit; font-size:13px; }
+  .org-acciones .editar { color:var(--primario); }
+  .org-acciones .finalizar { color:var(--aviso); }
+  .org-acciones .eliminar { color:var(--peligro); }
+  .org-acciones button:hover { background:var(--suave); border-color:var(--borde); }
+  .org-vacio { padding:24px; text-align:center; color:var(--tenue); }
+  #org-dialogo { border:0; border-radius:14px; padding:0; width:min(560px, 94vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #org-dialogo::backdrop { background:rgba(15,23,42,.45); }
+  .org-dlg-cab { padding:16px 18px; border-bottom:1px solid #e5e7eb; }
+  .org-dlg-cab h3 { margin:0; }
+  .org-dlg-cuerpo { padding:14px 18px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .org-campo { display:flex; flex-direction:column; gap:4px; }
+  .org-campo.ancho { grid-column:1 / -1; }
+  .org-campo label { font-size:13px; font-weight:600; }
+  .org-campo .err { color:var(--peligro); font-size:12px; min-height:0; }
+  .org-err-general { grid-column:1 / -1; color:var(--peligro); font-size:13px; }
+  .org-dlg-pie { padding:12px 18px; border-top:1px solid #e5e7eb; display:flex; justify-content:flex-end; gap:8px; background:#f8fafc; }
+  .org-toast { position:fixed; right:20px; bottom:20px; padding:12px 16px; border-radius:10px; color:#fff; background:#1f2933;
+               box-shadow:0 6px 20px rgba(0,0,0,.18); opacity:0; transform:translateY(10px); transition:all .2s; z-index:1000; max-width:380px; }
+  .org-toast.visible { opacity:1; transform:none; }
+  .org-toast.error { background:var(--peligro); }
+</style>
+
+<div class="org">
+  <div class="barra-superior">
+      <a href="{% url 'gestion_organo_list' %}">&#x1F860; Órganos</a>
+  </div>
+
+  <div class="org-cabecera">
+    <h1>Miembros{% if organo %}: {{ organo.descripcion }}{% endif %}</h1>
+    <div>
+      <label for="org-selector">Órgano</label>
+      <select id="org-selector">
+        <option value="">— Seleccione un órgano —</option>
+        {% for o in organos %}
+          <option value="{% url 'miembros_organo' o.id %}" {% if organo and o.id == organo.id %}selected{% endif %}>
+            {{ o.codigo }} · {{ o.descripcion }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+{% if not organo %}
+  <div class="org-aviso">
+    {% if organos %}Seleccione un órgano para ver y gestionar sus miembros.
+    {% else %}Aún no hay órganos registrados. <a href="{% url 'gestion_organo_create' %}">Cree el primero</a>.{% endif %}
+  </div>
+{% else %}
+  <div class="org-chips">
+    <span class="org-chip">Tipo: {{ organo.id_tipo }}</span>
+    <span class="org-chip">Estado: {{ organo.id_estado|default:"—" }}</span>
+    <span class="org-chip">{% if organo.elegible_asamblea %}De postulación{% else %}No es de postulación{% endif %}</span>
+    <span class="org-chip">{% if organo.eleccion_por_cargo %}Elección por cargo{% else %}Elección sin cargo específico{% endif %}</span>
+    <span id="org-resumen" class="org-chips" style="margin:0"></span>
+  </div>
+  {% if organo.funcion %}<p class="org-sub" style="margin-top:-6px">{{ organo.funcion }}</p>{% endif %}
+
+  <div class="org-barra">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+      <div class="org-pestanas" role="tablist">
+        <button type="button" data-filtro="vigentes" class="activa">Vigentes</button>
+        <button type="button" data-filtro="historicos">Históricos</button>
+        <button type="button" data-filtro="todos">Todos</button>
+      </div>
+      <input type="search" id="org-buscar" placeholder="Buscar miembro o cargo...">
+    </div>
+    <button type="button" class="org-btn primario" id="org-agregar">+ Agregar miembro</button>
+  </div>
+
+  <table class="org-tabla">
+    <thead><tr><th>Miembro</th><th>Cargo</th><th>Estado</th><th>Período de servicio</th><th></th></tr></thead>
+    <tbody id="org-filas"></tbody>
+  </table>
+
+  <dialog id="org-dialogo">
+    <form id="org-form" method="dialog" novalidate>
+      <div class="org-dlg-cab"><h3 id="org-dlg-titulo">Agregar miembro</h3></div>
+      <div class="org-dlg-cuerpo">
+        <div class="org-err-general" id="err-__all__"></div>
+        <div class="org-campo ancho">
+          <label for="f-id_miembro">Miembro</label>
+          <input type="search" id="f-buscar-miembro" placeholder="Filtrar por nombre o identificación...">
+          <select id="f-id_miembro" name="id_miembro" size="6" required></select>
+          <span class="org-sub" id="f-nota-miembros"></span>
+          <span class="err" id="err-id_miembro"></span>
+        </div>
+        <div class="org-campo">
+          <label for="f-id_cargo">Cargo</label>
+          <select id="f-id_cargo" name="id_cargo" required>
+            <option value="">Seleccione...</option>
+            {% for c in cargos %}<option value="{{ c.id }}">{{ c.descripcion }}</option>{% endfor %}
+          </select>
+          <span class="err" id="err-id_cargo"></span>
+        </div>
+        <div class="org-campo">
+          <label for="f-id_estado">Estado</label>
+          <select id="f-id_estado" name="id_estado">
+            <option value="">—</option>
+            {% for e in estados %}<option value="{{ e.id }}">{{ e.descripcion }}</option>{% endfor %}
+          </select>
+          <span class="err" id="err-id_estado"></span>
+        </div>
+        <div class="org-campo">
+          <label for="f-fecha_inicio">Período de servicio: desde</label>
+          <input type="date" id="f-fecha_inicio" name="fecha_inicio" required>
+          <span class="err" id="err-fecha_inicio"></span>
+        </div>
+        <div class="org-campo">
+          <label for="f-fecha_fin">Período de servicio: hasta <span class="org-sub">(día en que deja el cargo)</span></label>
+          <input type="date" id="f-fecha_fin" name="fecha_fin">
+          <span class="org-sub" id="f-nota-periodo"></span>
+          <span class="err" id="err-fecha_fin"></span>
+        </div>
+        <div class="org-campo ancho">
+          <label for="f-observacion">Observación</label>
+          <textarea id="f-observacion" name="observacion" rows="2"></textarea>
+          <span class="err" id="err-observacion"></span>
+        </div>
+      </div>
+      <div class="org-dlg-pie">
+        <button type="button" class="org-btn secundario" id="org-cancelar">Cancelar</button>
+        <button type="submit" class="org-btn primario" id="org-guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  {{ datos|json_script:"org-datos" }}
+  {{ miembros_opciones|json_script:"org-miembros" }}
+{% endif %}
+</div>
+
+<div class="org-toast" id="org-toast" role="status" aria-live="polite"></div>
+
+<script>
+document.getElementById("org-selector").addEventListener("change", e => { if (e.target.value) location.href = e.target.value; });
+</script>
+
+{% if organo %}
+<script>
+(function () {
+  const CSRF = "{{ csrf_token }}";
+  const HOY = "{{ hoy }}";
+  const PERIODO_ANIOS = {{ periodo_anios|default:"null" }};   // configuración del presbiterio
+  const URL_GUARDAR = "{% url 'miembro_organo_guardar' organo.id %}";
+  const URL_FINALIZAR = "{% url 'miembro_organo_finalizar' organo.id 0 %}";
+  const URL_ELIMINAR = "{% url 'miembro_organo_eliminar' organo.id 0 %}";
+  const OPCIONES = JSON.parse(document.getElementById("org-miembros").textContent)
+    .sort((a, b) => a.d.localeCompare(b.d, "es"));   // orden alfabético en español (Á junto a A)
+  let datos = JSON.parse(document.getElementById("org-datos").textContent);
+  let filtro = "vigentes", editando = null;
+
+  const $ = id => document.getElementById(id);
+  const norm = t => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const fecha = iso => iso ? iso.split("-").reverse().join("/") : "";
+  function el(tag, props = {}, ...hijos) {
+    const n = document.createElement(tag);
+    Object.entries(props).forEach(([k, v]) => { if (k === "class") n.className = v; else n[k] = v; });
+    hijos.flat().forEach(h => h != null && n.append(h));
+    return n;
+  }
+  let tToast;
+  function toast(msg, error = false) {
+    const t = $("org-toast");
+    t.textContent = msg; t.className = "org-toast visible" + (error ? " error" : "");
+    clearTimeout(tToast); tToast = setTimeout(() => t.className = "org-toast", 3500);
+  }
+  async function enviar(url, cuerpo) {
+    const r = await fetch(url, {method: "POST",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF}, body: JSON.stringify(cuerpo || {})});
+    let j = {};
+    try { j = await r.json(); } catch (_) { j = {message: "Error del servidor (" + r.status + ")"}; }
+    if (!r.ok || j.status !== "success") { const e = new Error(j.message || "No se pudo completar la acción"); e.errores = j.errores; throw e; }
+    return j;
+  }
+
+  // ---------- resumen ----------
+  function renderResumen() {
+    const r = datos.resumen, chips = [];
+    const lleno = r.capacidad !== null && r.vigentes >= r.capacidad;
+    chips.push(el("span", {class: "org-chip " + (lleno ? "lleno" : "fuerte"),
+      textContent: `Miembros vigentes: ${r.vigentes}${r.capacidad !== null ? " / " + r.capacidad : ""}${lleno ? " (completo)" : ""}`}));
+    const cupo = (etq, n, max) => el("span", {class: "org-chip" + (max !== null && n >= max ? " lleno" : ""),
+      textContent: `${etq}: ${n}${max !== null ? " / " + max : ""}`});
+    if (r.sin_distingo_tipo) chips.push(el("span", {class: "org-chip", textContent: "Sin distingo del tipo de miembro"}));
+    else {
+      if (r.cantidad_ministro !== null || r.ministros) chips.push(cupo("Ministros", r.ministros, r.cantidad_ministro));
+      if (r.cantidad_ancianos !== null || r.ancianos) chips.push(cupo("Ancianos", r.ancianos, r.cantidad_ancianos));
+    }
+    r.cargos.forEach(c => chips.push(cupo(c.cargo, c.ocupados, c.cantidad)));
+    $("org-resumen").replaceChildren(...chips);
+  }
+
+  // ---------- tabla ----------
+  function renderFilas() {
+    const q = norm($("org-buscar").value);
+    const lista = datos.miembros.filter(m =>
+      (filtro === "todos" || (filtro === "vigentes") === m.vigente) &&
+      (!q || norm(`${m.nombre} ${m.identificacion} ${m.cargo}`).includes(q)))
+      .sort((a, b) => (b.vigente - a.vigente) || a.nombre.localeCompare(b.nombre, "es"));
+    const filas = lista.map(m => {
+      const acciones = el("td", {class: "org-acciones"});
+      const bEditar = el("button", {type: "button", class: "editar", textContent: "Editar"});
+      bEditar.addEventListener("click", () => abrir(m));
+      acciones.append(bEditar);
+      if (m.vigente) {
+        const bFin = el("button", {type: "button", class: "finalizar", textContent: "Finalizar período", title: "Termina el período hoy y lo conserva en el historial"});
+        bFin.addEventListener("click", () => accion(URL_FINALIZAR, m, `¿Finalizar hoy el período de ${m.nombre}? Quedará en el historial.`));
+        acciones.append(bFin);
+      }
+      const bEli = el("button", {type: "button", class: "eliminar", textContent: "Eliminar", title: "Borra el registro (para corregir errores)"});
+      bEli.addEventListener("click", () => accion(URL_ELIMINAR, m, `¿Eliminar el registro de ${m.nombre}? Se borra también del historial.`));
+      acciones.append(bEli);
+      return el("tr", {class: m.vigente ? "" : "historico"},
+        el("td", {}, el("div", {textContent: m.nombre}),
+          el("div", {class: "org-sub", textContent: `${m.identificacion} · ${m.tipo_miembro}`})),
+        el("td", {textContent: m.cargo || "—"}),
+        el("td", {textContent: m.estado || "—"}),
+        el("td", {}, `${fecha(m.fecha_inicio)} – ${m.fecha_fin ? fecha(m.fecha_fin) : "actual"}`,
+          m.vigente ? el("div", {}, el("span", {class: "org-chip vigente", textContent: "Vigente"})) : null),
+        acciones);
+    });
+    const vacio = {vigentes: "El órgano no tiene miembros vigentes.", historicos: "No hay períodos terminados.", todos: "El órgano no tiene miembros registrados."}[filtro];
+    $("org-filas").replaceChildren(...(filas.length ? filas :
+      [el("tr", {}, el("td", {colSpan: 5, class: "org-vacio", textContent: q ? "Ningún registro coincide con la búsqueda." : vacio}))]));
+  }
+  function renderTodo() { renderResumen(); renderFilas(); }
+
+  // ---------- diálogo ----------
+  // Miembros ya asociados al órgano (período vigente): no se ofrecen, salvo el registro que se edita
+  function idsAsociados() {
+    return new Set(datos.miembros.filter(m => m.vigente && (!editando || m.id !== editando.id)).map(m => m.id_miembro));
+  }
+  function llenarMiembros(seleccionado) {
+    const q = norm($("f-buscar-miembro").value);
+    const sel = $("f-id_miembro");
+    const asociados = idsAsociados();
+    const disponibles = OPCIONES.filter(o => !asociados.has(o.id));
+    $("f-nota-miembros").textContent = asociados.size
+      ? `${asociados.size} miembro${asociados.size === 1 ? " ya asociado al órgano no se muestra" : "s ya asociados al órgano no se muestran"}.`
+      : "";
+    let opciones = disponibles.filter(o => !q || norm(o.d).includes(q) || o.id === seleccionado);
+    // el miembro que se edita puede no estar activo: se agrega a la lista
+    if (seleccionado && !OPCIONES.some(o => o.id === seleccionado) && editando)
+      opciones = [{id: seleccionado, d: editando.nombre}, ...opciones];
+    sel.replaceChildren(...opciones.map(o => el("option", {value: o.id, textContent: o.d, selected: o.id === seleccionado})));
+  }
+  // Cada cargo con cupo definido muestra "ocupados/cantidad"; si está completo no se puede elegir
+  // (salvo el cargo actual del registro que se edita)
+  function marcarCuposCargo(m) {
+    const cupos = new Map(datos.resumen.cargos.map(c => [String(c.id), c]));
+    [...$("f-id_cargo").options].forEach(op => {
+      if (!op.dataset.nombre) op.dataset.nombre = op.textContent;
+      const c = cupos.get(op.value);
+      if (!c) { op.textContent = op.dataset.nombre; op.disabled = false; return; }
+      const propio = m && m.vigente && String(m.id_cargo) === op.value;
+      const ocupados = c.ocupados - (propio ? 1 : 0);
+      op.textContent = `${op.dataset.nombre} (${c.ocupados}/${c.cantidad})`;
+      op.disabled = ocupados >= c.cantidad;
+    });
+  }
+  // Fecha de fin sugerida: inicio + años del período (solo si el usuario no la escribió)
+  let finSugerido = false;
+  function sumarAnios(iso, n) {
+    const [a, m, d] = iso.split("-").map(Number);
+    const f = new Date(a + n, m - 1, d);
+    if (f.getMonth() !== m - 1) f.setDate(0);          // 29 de febrero en año no bisiesto
+    return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
+  }
+  function sugerirFin() {
+    if (!PERIODO_ANIOS || !$("f-fecha_inicio").value) return;
+    if ($("f-fecha_fin").value && !finSugerido) return;
+    $("f-fecha_fin").value = sumarAnios($("f-fecha_inicio").value, PERIODO_ANIOS);
+    finSugerido = true;
+    $("f-nota-periodo").textContent = `Sugerida según el período de ${PERIODO_ANIOS} año${PERIODO_ANIOS === 1 ? "" : "s"} (configuración del presbiterio).`;
+  }
+  function limpiarErrores() { document.querySelectorAll("#org-form .err, #err-__all__").forEach(e => e.textContent = ""); }
+
+  function abrir(m) {
+    editando = m || null;
+    limpiarErrores();
+    $("org-dlg-titulo").textContent = m ? `Editar: ${m.nombre}` : "Agregar miembro";
+    $("f-buscar-miembro").value = "";
+    llenarMiembros(m ? m.id_miembro : null);
+    marcarCuposCargo(m);
+    $("f-id_cargo").value = m ? (m.id_cargo || "") : "";
+    $("f-id_estado").value = m ? (m.id_estado || "") : ($("f-id_estado").options[1]?.value || "");
+    $("f-fecha_inicio").value = m ? m.fecha_inicio : HOY;
+    $("f-fecha_fin").value = m ? m.fecha_fin : "";
+    $("f-observacion").value = m ? m.observacion : "";
+    finSugerido = false; $("f-nota-periodo").textContent = "";
+    if (!m) sugerirFin();
+    $("org-guardar").disabled = false;
+    $("org-dialogo").showModal();
+  }
+
+  $("org-form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    limpiarErrores();
+    const cuerpo = {
+      id: editando ? editando.id : null,
+      id_miembro: $("f-id_miembro").value, id_cargo: $("f-id_cargo").value, id_estado: $("f-id_estado").value,
+      fecha_inicio: $("f-fecha_inicio").value, fecha_fin: $("f-fecha_fin").value, observacion: $("f-observacion").value,
+    };
+    $("org-guardar").disabled = true;
+    try {
+      const j = await enviar(URL_GUARDAR, cuerpo);
+      datos = {miembros: j.miembros, resumen: j.resumen};
+      $("org-dialogo").close(); renderTodo(); toast(j.message);
+    } catch (e) {
+      if (e.errores) Object.entries(e.errores).forEach(([campo, msgs]) => {
+        const destino = $("err-" + campo) || $("err-__all__"); destino.textContent = msgs.join(" ");
+      });
+      else toast(e.message, true);
+      $("org-guardar").disabled = false;
+    }
+  });
+
+  async function accion(url, m, pregunta) {
+    if (!confirm(pregunta)) return;
+    try {
+      const j = await enviar(url.replace(/0\/(finalizar|eliminar)\/$/, `${m.id}/$1/`));
+      datos = {miembros: j.miembros, resumen: j.resumen};
+      renderTodo(); toast(j.message);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  // ---------- eventos ----------
+  $("f-fecha_inicio").addEventListener("change", sugerirFin);
+  $("f-fecha_fin").addEventListener("input", () => { finSugerido = false; $("f-nota-periodo").textContent = ""; });
+  $("org-agregar").addEventListener("click", () => {
+    const asociados = idsAsociados();
+    if (!OPCIONES.some(o => !asociados.has(o.id))) {
+      toast("Todos los miembros activos del presbiterio ya están asociados a este órgano.", true);
+      return;
+    }
+    abrir(null);
+  });
+  $("org-cancelar").addEventListener("click", () => $("org-dialogo").close());
+  $("f-buscar-miembro").addEventListener("input", () => llenarMiembros(+$("f-id_miembro").value || (editando && editando.id_miembro)));
+  $("org-buscar").addEventListener("input", renderFilas);
+  document.querySelectorAll(".org-pestanas button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".org-pestanas button").forEach(x => x.classList.toggle("activa", x === b));
+    filtro = b.dataset.filtro; renderFilas();
+  }));
+  renderTodo();
+})();
+</script>
+{% endif %}
+{% endblock content %}

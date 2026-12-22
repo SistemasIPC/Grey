@@ -1,71 +1,66 @@
 {% extends 'presbiterio/principal.html' %}
 
 {% block content %}
-
-<div class="barra-superior">
-    <div>
-        <h1> Hola {{request.user|title}}</h1>
-        <h3 style="margin:0"> Tienes <i>{{count}}</i> asamblea{{count|pluralize}} </h3>
-
-    </div>
-
-
-
+{% include 'presbiterio/asamblea/_estilos.html' %}
+<div class="as">
+  <div class="as-barra">
+    <a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a>
     {% if request.user.is_authenticated %}
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">logout</button>
-            </form>
-        {% else %}
-             <a href="{% url 'login' %}">Ingresar </a>
-        {% endif %}
-<a href="{% url 'menu_principal_presbiterio' %}">Menu principal </a>
-</div>
+      <form method="post" action="{% url 'logout_presbiterio' %}">{% csrf_token %}
+        <span style="color:#66707c">{{ request.user.get_full_name|default:request.user.username }}</span>
+        <button class="salir" type="submit">Cerrar sesión</button></form>
+    {% else %}<a href="{% url 'login_presbiterio' %}">Ingresar</a>{% endif %}
+  </div>
 
+  <div class="as-cab">
+    <div><h1>Asambleas</h1>
+      <div class="sub">Tienes {{ count }} asamblea{{ count|pluralize }}{% if numero_buscado or titulo_buscado or fecha_buscado or tipo_buscado %} · {{ page_obj.paginator.count }} coinciden con la búsqueda{% endif %}</div></div>
+    <a class="as-btn primario" href="{% url 'crear-asamblea' %}">+ Nueva asamblea</a>
+  </div>
 
+  <form method="GET" class="as-filtros">
+    <label>Número<input type="text" name="numero-buscar" value="{{ numero_buscado }}" inputmode="numeric"></label>
+    <label class="texto">Título<input type="search" name="titulo-buscar" value="{{ titulo_buscado }}" placeholder="Buscar por título…"></label>
+    <label>Fecha de inicio<input type="date" name="fecha-buscar" value="{{ fecha_buscado }}"></label>
+    <label>Tipo<select name="tipo-buscar"><option value="">Todos</option>
+      {% for t in tipos_asamblea %}<option value="{{ t.id }}" {% if tipo_buscado == t.id|stringformat:"s" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <button class="as-btn primario" type="submit">Buscar</button>
+    {% if numero_buscado or titulo_buscado or fecha_buscado or tipo_buscado %}<a class="as-btn claro" href="{% url 'asambleas' %}">Limpiar</a>{% endif %}
+  </form>
 
-
-
-
-<div id="envoltorio-agregar-buscar">
-    <form method="GET" style="margin-top: 20px; display: flex;">
-        Numero: <input type="text" name="numero-buscar" value="{{numero_buscado}}">
-        Titulo: <input type="text" name="titulo-buscar" value="{{titulo_buscado}}">
-        Fecha:  <input type="text" name="fecha-buscar" value="{{fecha_buscado}}">
-        <input class='boton' type="submit" value="buscar">
-    </form>
-    <a id='enlace-agregar' href="{% url 'crear-asamblea' %}">&#x1F7A5;</a>
-</div>
-
-<div class="envoltorio-items-tarea">
+  <div class="as-lista">
     {% for asamblea in asambleas %}
-    <div class="envoltorio-tarea">
-        {% if asamblea.finalizada %}
-        <div class="titulo-tarea">
-            <div class="icono-asamblea-completa"></div>
-            <div></div> <i>{{asamblea.numero}}</i></div>
-             <div><i><s><a href="{% url 'asamblea' asamblea.id %}">{{asamblea.titulo}}</a></s></i></div>
-            <div> <i>{{asamblea.fecha_inicio}}</i></div>
-           <div><i><s></s></i></div>
-         <div> </div>
+      <div class="as-item {% if asamblea.cerrada %}cerrada{% endif %}">
+        <div class="as-num"><small>N.º</small>{{ asamblea.numero }}</div>
+        <div>
+          <a class="as-titulo" href="{% url 'asamblea' asamblea.id %}">{{ asamblea.titulo }}</a>
+          <span class="as-chip {% if asamblea.cerrada %}cerrada{% else %}abierta{% endif %}">{{ asamblea.id_estado|default:"Sin estado" }}</span>
+          <span class="as-chip {% if asamblea.id_tipo and asamblea.id_tipo.codigo == 'EX' %}aviso{% endif %}">{{ asamblea.id_tipo|default:"Sin tipo" }}</span>
+          <div class="as-meta">
+            <span>📅 {{ asamblea.fecha_inicio|date:"d/m/Y" }}{% if asamblea.fecha_fin != asamblea.fecha_inicio %} – {{ asamblea.fecha_fin|date:"d/m/Y" }}{% endif %}</span>
+            {% if asamblea.id_modalidad %}<span>{{ asamblea.id_modalidad }}</span>{% endif %}
+            <a href="{% url 'sesiones' asamblea.id %}" title="Ver sesiones">{{ asamblea.num_sesiones }} sesi{{ asamblea.num_sesiones|pluralize:"ón,ones" }}</a>
+            <a href="{% url 'mociones' asamblea.id %}" title="Tablero de mociones">{{ asamblea.num_mociones }} moci{{ asamblea.num_mociones|pluralize:"ón,ones" }}</a>
+            <a href="{% url 'asistentes' asamblea.id %}" title="Asistentes">{{ asamblea.num_asistentes }} asistente{{ asamblea.num_asistentes|pluralize }}</a>
+            <a href="{% url 'documentos_asamblea' asamblea.id %}" title="Acta y archivos de soporte">{% if asamblea.num_actas %}✓ Acta cargada{% else %}<span class="as-chip aviso">Sin acta</span>{% endif %}</a>
+          </div>
         </div>
-
-        {% else %}
-        <div class="titulo-tarea">
-            <div class="icono-asamblea-incompleta"></div>
-            <div></div> <i>{{asamblea.numero}}</i></div>
-            <div><a href="{% url 'asamblea' asamblea.id %}">{{asamblea.titulo}}</a></div>
-           <div> <i>{{asamblea.fecha_inicio}}</i></div>
-            <div><a href="{% url 'editar-asamblea' asamblea.id %}">Editar</a></div>
-            <div> <a class='enlace-eliminar' href="{% url 'eliminar-asamblea' asamblea.id %}">&#x2A2F;</a></div>
+        <div class="as-acciones">
+          <a class="as-ico" href="{% url 'asamblea' asamblea.id %}" title="Ver ficha">👁</a>
+          <a class="as-ico" href="{% url 'documentos_asamblea' asamblea.id %}" title="Acta y soportes">📂</a>
+          {% if not asamblea.finalizada %}
+            <a class="as-ico" href="{% url 'editar-asamblea' asamblea.id %}" title="Editar">✎</a>
+            <a class="as-ico borrar" href="{% url 'eliminar-asamblea' asamblea.id %}" title="Eliminar">🗑</a>
+          {% endif %}
         </div>
-
-        {% endif %}
-    </div>
-
+      </div>
     {% empty %}
-    <h3>No hay elementos en esta lista</h3>
+      <div class="as-card as-vacio">
+        {% if numero_buscado or titulo_buscado or fecha_buscado or tipo_buscado %}No hay asambleas que coincidan con la búsqueda.
+        {% else %}Aún no hay asambleas. <a href="{% url 'crear-asamblea' %}">Crear la primera</a>.{% endif %}
+      </div>
     {% endfor %}
+  </div>
 </div>
-
+{% include 'presbiterio/_paginador.html' with pagina=page_obj %}
 {% endblock content %}

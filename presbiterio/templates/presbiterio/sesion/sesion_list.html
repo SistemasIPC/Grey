@@ -1,0 +1,69 @@
+{% extends 'presbiterio/principal.html' %}
+{% load sesion_tags %}
+
+{% block content %}
+<div class="barra-superior">
+    <div>
+        <h1>Sesiones de: {{ asamblea }}</h1>
+        <h3 style="margin:0">{{ sesiones|length }} sesi{{ sesiones|length|pluralize:"ón,ones" }} configurada{{ sesiones|length|pluralize }}</h3>
+    </div>
+    <a href="{% url 'asamblea' asamblea.id %}">&#x1F860; Volver</a>
+</div>
+
+{% if messages %}
+    {% for m in messages %}<p class="mensaje {{ m.tags }}">{{ m }}</p>{% endfor %}
+{% endif %}
+
+{% if not asamblea.finalizada %}
+<div id="envoltorio-agregar-buscar">
+    <a href="{% url 'tablero_asamblea' %}">Ir al tablero</a>
+    <a id="enlace-agregar" href="{% url 'crear-sesion' asamblea.id %}" title="Agregar sesión">&#x1F7A5;</a>
+</div>
+{% endif %}
+
+<table class="tabla">
+    <thead>
+        <tr>
+            <th>#</th><th>Nombre</th><th>Programada</th><th>Estado</th>
+            <th>Asistentes</th><th>Inicio real</th><th>Actividades</th><th>Pausas</th><th>Cierre</th><th>Duración efectiva</th><th></th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for s in sesiones %}
+        <tr>
+            <td>{{ s.numero }}</td>
+            <td><a href="{% url 'asistentes_sesion' s.id %}">{{ s.nombre }}</a>{% if s.descripcion %}<br><small>{{ s.descripcion|truncatechars:80 }}</small>{% endif %}</td>
+            <td>
+                {{ s.fecha_programada|date:"d/m/Y"|default:"—" }}
+                {% if s.hora_programada_inicio %}{{ s.hora_programada_inicio|time:"H:i" }}{% endif %}
+                {% if s.hora_programada_fin %}– {{ s.hora_programada_fin|time:"H:i" }}{% endif %}
+            </td>
+            <td><span class="estado-sesion estado-{{ s.estado }}">{{ s.get_estado_display }}</span></td>
+            <td><a href="{% url 'asistentes_sesion' s.id %}" title="Ver asistentes de la sesión">{{ s.num_asistentes }}</a></td>
+            <td>{{ s.hora_inicio|date:"d/m/Y H:i:s"|default:"—" }}</td>
+            <td>
+                {% for a in s.actividades.all %}
+                    {{ a.actividad }}: {{ a.inicio|time:"H:i:s" }} – {{ a.fin|time:"H:i:s"|default:"en curso" }}<br>
+                {% empty %}—{% endfor %}
+            </td>
+            <td>
+                {% for p in s.pausas.all %}
+                    {{ p.inicio|time:"H:i:s" }} – {{ p.fin|time:"H:i:s"|default:"en curso" }}
+                    {% if p.motivo %}<small>({{ p.motivo }})</small>{% endif %}<br>
+                {% empty %}—{% endfor %}
+            </td>
+            <td>{{ s.hora_cierre|date:"d/m/Y H:i:s"|default:"—" }}</td>
+            <td>{% if s.hora_inicio %}{{ s.duracion_efectiva|duracion }}{% else %}—{% endif %}</td>
+            <td>
+                <a href="{% url 'editar-sesion' s.id %}">Editar</a>
+                {% if s.estado == 'PR' %}
+                    <a class="enlace-eliminar" href="{% url 'eliminar-sesion' s.id %}" title="Eliminar">&#x2A2F;</a>
+                {% endif %}
+            </td>
+        </tr>
+    {% empty %}
+        <tr><td colspan="11">Aún no hay sesiones configuradas para esta asamblea.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endblock content %}

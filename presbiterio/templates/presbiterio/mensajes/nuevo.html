@@ -1,0 +1,189 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/mensajes/_estilos.html' %}
+<div class="as" style="max-width:980px">
+  <div class="as-barra"><a href="{% url 'mensajes_historial' %}">&#x1F860; Historial de mensajes</a></div>
+  <div class="as-cab"><div><h1>Nuevo mensaje</h1><div class="sub">Correo o WhatsApp a asistentes, inscritos o miembros de {{ presbiterio.nombre }}.</div></div></div>
+  {% if errores %}<div class="as-alerta">Revise los campos marcados.</div>{% endif %}
+  {% if encuesta %}<div class="as-card" style="margin-bottom:12px; background:#eef3ff; border-color:#c7d7fe">📋 Invitación a la encuesta
+    <b>{{ encuesta.codigo }} · {{ encuesta.titulo }}</b>. En el texto, <code>{enlace}</code> es el enlace para responderla.</div>{% endif %}
+  <form method="post" id="form-mensaje" class="as-form" novalidate>{% csrf_token %}
+    {% if encuesta %}<input type="hidden" name="encuesta" value="{{ encuesta.id }}">{% endif %}
+
+    <div class="as-card"><div class="mj-paso"><b>1</b><h3>¿Por dónde se envía?</h3></div>
+      <div class="mj-opciones">{% for c, t in canales %}<label><input type="radio" name="canal" value="{{ c }}" {% if v.canal == c %}checked{% endif %}>
+        {% if c == 'C' %}✉️{% elif c == 'W' %}💬{% else %}✉️💬{% endif %} {{ t }}</label>{% endfor %}</div>
+      <p class="as-meta" id="nota-wa" style="margin-top:8px">WhatsApp sin costo: después de crear el mensaje, abra el enlace de cada persona y envíelo desde su WhatsApp. El sistema lleva la cuenta de los enviados.</p>
+      {% if errores.canal %}<span class="error">{{ errores.canal }}</span>{% endif %}
+    </div>
+
+    <div class="as-card" style="margin-top:12px"><div class="mj-paso"><b>2</b><h3>¿De dónde procede?</h3></div>
+      <div class="mj-opciones">{% for c, t in procedencias %}<label><input type="radio" name="procedencia" value="{{ c }}" {% if v.procedencia == c %}checked{% endif %}>
+        {% if c == 'A' %}🏛️{% elif c == 'E' %}📅{% elif c == 'O' %}🧩{% else %}👥{% endif %} {{ t }}</label>{% endfor %}</div>
+      {% if errores.procedencia %}<span class="error">{{ errores.procedencia }}</span>{% endif %}
+
+      <div data-proc="A" class="as-campos" style="margin-top:12px">
+        <div class="as-campo ancho"><label for="asamblea">Asamblea (programada o abierta)</label>
+          <select name="asamblea" id="asamblea" data-filtro><option value="">Seleccione…</option>
+            {% for a in asambleas %}<option value="{{ a.id }}" data-nombre="N.º {{ a.numero }} · {{ a.titulo }}" data-fecha="{{ a.fecha_inicio|date:'d/m/Y' }}" {% if v.asamblea == a.id|stringformat:"s" %}selected{% endif %}>N.º {{ a.numero }} · {{ a.titulo }} · {{ a.id_estado }}</option>{% endfor %}</select>
+          {% if not asambleas %}<span class="ayuda">No hay asambleas programadas o abiertas.</span>{% endif %}
+          {% if errores.asamblea %}<span class="error">{{ errores.asamblea }}</span>{% endif %}</div>
+        <div class="as-campo ancho"><label>¿A quiénes de la asamblea?</label>
+          <div class="mj-opciones"><label><input type="radio" name="alcance" value="todos" data-filtro {% if v.alcance != 'sesion' %}checked{% endif %}> Asistentes en general</label>
+            <label><input type="radio" name="alcance" value="sesion" data-filtro {% if v.alcance == 'sesion' %}checked{% endif %}> Solo los de la sesión activa</label></div></div>
+      </div>
+      <div data-proc="E" class="as-campos" style="margin-top:12px">
+        <div class="as-campo ancho"><label for="evento">Evento activo</label>
+          <select name="evento" id="evento" data-filtro><option value="">Seleccione…</option>
+            {% for e in eventos %}<option value="{{ e.id }}" data-nombre="{{ e.nombre }}" data-codigo="{{ e.codigo }}" data-lugar="{{ e.lugar }}" data-fecha="{{ e.fecha_inicio|date:'d/m/Y' }}{% if e.fecha_fin != e.fecha_inicio %} al {{ e.fecha_fin|date:'d/m/Y' }}{% endif %}" {% if v.evento == e.id|stringformat:"s" %}selected{% endif %}>{{ e.codigo }} · {{ e.nombre }} · {{ e.fecha_inicio|date:"d/m/Y" }} ({{ e.general.organo.descripcion }})</option>{% endfor %}</select>
+          {% if not eventos %}<span class="ayuda">No hay eventos activos de sus órganos.</span>{% endif %}
+          {% if errores.evento %}<span class="error">{{ errores.evento }}</span>{% endif %}</div>
+      </div>
+      <div data-proc="O" class="as-campos" style="margin-top:12px">
+        <div class="as-campo ancho"><label for="organo">Órgano (a sus miembros vigentes)</label>
+          <select name="organo" id="organo" data-filtro><option value="">Seleccione…</option>
+            {% for o in organos %}<option value="{{ o.id }}" data-nombre="{{ o.descripcion }}" {% if v.organo == o.id|stringformat:"s" %}selected{% endif %}>{{ o.descripcion }}</option>{% endfor %}</select>
+          {% if errores.organo %}<span class="error">{{ errores.organo }}</span>{% endif %}</div>
+      </div>
+      <div data-proc="G" class="as-campos" style="margin-top:12px">
+        <div class="as-campo"><label for="tipo">Tipo de miembro</label><select name="tipo" id="tipo" data-filtro><option value="">Todos</option>
+          {% for t in tipos %}<option value="{{ t.id }}" {% if v.tipo == t.id|stringformat:"s" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+        <div class="as-campo"><label for="estado">Estado del miembro</label><select name="estado" id="estado" data-filtro><option value="">Todos</option>
+          {% for e in estados %}<option value="{{ e.id }}" {% if v.estado == e.id|stringformat:"s" %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+      </div>
+    </div>
+
+    <div class="as-card" style="margin-top:12px"><div class="mj-paso"><b>3</b><h3>Destinatarios</h3></div>
+      <div class="mj-opciones"><label><input type="radio" name="seleccion" value="todos" {% if v.seleccion != 'algunos' %}checked{% endif %}> A todos</label>
+        <label><input type="radio" name="seleccion" value="algunos" {% if v.seleccion == 'algunos' %}checked{% endif %}> Solo a algunos</label></div>
+      <div id="aviso-dest" class="as-meta" style="margin-top:8px"></div>
+      <div id="herr-algunos" style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap">
+        <input type="search" id="filtro-dest" placeholder="Filtrar por nombre…" style="flex:1; min-width:200px; padding:7px 10px; border:1px solid var(--borde); border-radius:8px">
+        <button type="button" class="as-btn claro" id="marcar-todos">Marcar todos</button><button type="button" class="as-btn claro" id="marcar-ninguno">Ninguno</button></div>
+      <div class="mj-lista" id="lista-dest"><div class="as-vacio">Elija la procedencia para ver las personas.</div></div>
+      <div class="mj-resumen" id="resumen-dest"></div>
+      {% if errores.claves %}<span class="error">{{ errores.claves }}</span>{% endif %}
+    </div>
+
+    <div class="as-card" style="margin-top:12px"><div class="mj-paso"><b>4</b><h3>Mensaje</h3></div>
+      <div class="as-campos">
+        <div class="as-campo ancho" id="campo-asunto"><label for="asunto">Asunto del correo</label><input name="asunto" id="asunto" maxlength="200" value="{{ v.asunto|default:'' }}">
+          {% if errores.asunto %}<span class="error">{{ errores.asunto }}</span>{% endif %}</div>
+        <div class="as-campo ancho"><label for="cuerpo">Mensaje</label>
+          <div class="mj-vars">{% for x in variables %}<button type="button" data-var="{{ x }}" title="Insertar">{{ "{" }}{{ x }}{{ "}" }}</button>{% endfor %}</div>
+          <textarea name="cuerpo" id="cuerpo" rows="8" placeholder="Hola {nombre}, …">{{ v.cuerpo|default:'' }}</textarea>
+          <span class="ayuda">Las variables se reemplazan por los datos de cada persona y del evento o asamblea; {enlace} es el enlace público de inscripción.</span>
+          {% if errores.cuerpo %}<span class="error">{{ errores.cuerpo }}</span>{% endif %}</div>
+        <div class="as-campo ancho"><label>Vista previa (con datos de ejemplo)</label><div class="mj-previa" id="previa"></div></div>
+      </div>
+    </div>
+
+    <div class="as-card" style="margin-top:12px"><div class="mj-paso"><b>5</b><h3>¿Cuándo?</h3></div>
+      <div class="mj-opciones"><label><input type="radio" name="cuando" value="ahora" {% if v.cuando != 'programar' %}checked{% endif %}> Enviar ahora</label>
+        <label><input type="radio" name="cuando" value="programar" {% if v.cuando == 'programar' %}checked{% endif %}> Programar</label></div>
+      <div class="as-campo" id="campo-programar" style="margin-top:10px; max-width:320px"><label for="programado_para">Fecha y hora</label>
+        <input type="datetime-local" name="programado_para" id="programado_para" min="{{ ahora_min }}" value="{{ v.programado_para|default:'' }}">
+        <span class="ayuda">Los correos salen a esa hora. Los enlaces de WhatsApp quedan disponibles desde entonces.</span>
+        {% if errores.programado_para %}<span class="error">{{ errores.programado_para }}</span>{% endif %}</div>
+      <div class="as-pie"><a class="as-btn claro" href="{% url 'mensajes_historial' %}">Cancelar</a>
+        <button class="as-btn primario" type="submit" id="boton-enviar">Enviar</button></div>
+    </div>
+  </form>
+</div>
+<script>
+(function () {
+  const URL = "{% url 'mensaje_destinatarios' %}";
+  const ELEGIDOS = new Set({{ claves_json|safe }});
+  const ORG = "{{ presbiterio.nombre|escapejs }}";
+  const form = document.getElementById("form-mensaje"), $ = (id) => document.getElementById(id);
+  const val = (n) => (form.querySelector(`[name=${n}]:checked`) || {}).value;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  let candidatos = [];
+
+  function visibles() {
+    const canal = val("canal"), proc = val("procedencia");
+    document.querySelectorAll("[data-proc]").forEach((el) => {
+      el.hidden = el.dataset.proc !== proc;
+      el.querySelectorAll("select,input").forEach((c) => c.disabled = el.hidden);
+    });
+    $("campo-asunto").hidden = canal === "W";
+    $("nota-wa").hidden = canal === "C";
+    $("campo-programar").hidden = val("cuando") !== "programar";
+    $("herr-algunos").hidden = val("seleccion") !== "algunos";
+    $("boton-enviar").textContent = val("cuando") === "programar" ? "Programar" : (canal === "W" ? "Crear y abrir WhatsApp" : "Enviar");
+    pintar(); previa();
+  }
+
+  async function cargar() {
+    const proc = val("procedencia"), p = new URLSearchParams({procedencia: proc || "", encuesta: "{{ encuesta.id|default:'' }}"});
+    document.querySelectorAll(`[data-proc="${proc}"] [data-filtro]`).forEach((c) => {
+      if (c.type === "radio") { if (c.checked) p.set(c.name, c.value); } else p.set(c.name, c.value);
+    });
+    if ((proc === "A" && !p.get("asamblea")) || (proc === "E" && !p.get("evento")) || (proc === "O" && !p.get("organo"))) {
+      candidatos = []; $("aviso-dest").textContent = "";
+      pintar("Seleccione " + ({A: "la asamblea.", E: "el evento.", O: "el órgano."}[proc])); return;
+    }
+    const r = await (await fetch(`${URL}?${p}`)).json();
+    candidatos = r.candidatos || []; $("aviso-dest").textContent = r.aviso || ""; pintar();
+  }
+
+  function pintar(textoVacio) {
+    const algunos = val("seleccion") === "algunos", canal = val("canal"), f = $("filtro-dest").value.toLowerCase();
+    if (!candidatos.length) { $("lista-dest").innerHTML = `<div class="as-vacio">${esc(textoVacio || "No hay personas con esos criterios.")}</div>`; $("resumen-dest").innerHTML = ""; return; }
+    $("lista-dest").innerHTML = candidatos.map((c) => {
+      const falta = (canal === "C" && !c.correo) || (canal === "W" && !c.celular) || (canal === "A" && !c.correo && !c.celular);
+      const oculto = f && !c.nombre.toLowerCase().includes(f);
+      return `<label class="${falta ? "falta" : ""}" ${oculto ? "hidden" : ""}>
+        <input type="checkbox" name="claves" value="${c.clave}" ${!algunos ? "checked disabled" : (ELEGIDOS.has(c.clave) ? "checked" : "")}>
+        <span class="nombre">${esc(c.nombre)}</span><span class="as-meta">${esc(c.detalle || "")}</span>
+        ${canal !== "W" ? `<span class="mj-dato ${c.correo ? "" : "no"}">correo</span>` : ""}
+        ${canal !== "C" ? `<span class="mj-dato ${c.celular ? "" : "no"}">WhatsApp</span>` : ""}</label>`;
+    }).join("");
+    resumen();
+  }
+
+  function resumen() {
+    const algunos = val("seleccion") === "algunos";
+    const lista = algunos ? candidatos.filter((c) => ELEGIDOS.has(c.clave)) : candidatos;
+    const conCorreo = lista.filter((c) => c.correo).length, conCel = lista.filter((c) => c.celular).length, canal = val("canal");
+    $("resumen-dest").innerHTML = `<span><b>${lista.length}</b> de ${candidatos.length} seleccionado(s)</span>`
+      + (canal !== "W" ? `<span><b>${conCorreo}</b> con correo</span>` : "") + (canal !== "C" ? `<span><b>${conCel}</b> con celular para WhatsApp</span>` : "")
+      + ((canal === "C" && conCorreo < lista.length) || (canal === "W" && conCel < lista.length) ? `<span style="color:var(--aviso)">A quienes les falta el dato no les llegará por ese canal.</span>` : "");
+  }
+
+  function previa() {
+    const ej = {nombre: "Ana", apellido: "Pérez", nombre_completo: "Ana Pérez", organizacion: ORG, codigo: "ABC234",
+                encuesta: "{{ encuesta.titulo|default:'Encuesta de ejemplo'|escapejs }}", organo: "",
+                fecha: "15/03/2027", lugar: "Templo central", enlace: "https://…/inscripcion/…"};
+    const proc = val("procedencia");
+    const sel = proc === "A" ? $("asamblea") : (proc === "E" ? $("evento") : null);
+    const op = sel && sel.value ? sel.options[sel.selectedIndex].dataset : {};
+    ej.asamblea = proc === "A" ? (op.nombre || "N.º 12 · Asamblea ordinaria") : ""; ej.evento = proc === "E" ? (op.nombre || "Retiro") : "";
+    if (op.fecha) ej.fecha = op.fecha;
+    if (proc === "E" && op.codigo) { ej.codigo = op.codigo; ej.lugar = op.lugar || ""; }
+    if (proc === "G" || proc === "O") { ej.fecha = ""; ej.lugar = ""; }
+    if (proc === "O" && $("organo").value) ej.organo = $("organo").options[$("organo").selectedIndex].dataset.nombre;
+    {% if encuesta %}ej.codigo = "{{ encuesta.codigo }}"; ej.enlace = "https://…/encuestas/r/…";{% endif %}
+    const poner = (t) => t.replace(/\{(\w+)\}/g, (m, k) => (k in ej ? ej[k] : m));
+    const asunto = val("canal") !== "W" && $("asunto").value ? `<div class="asunto">${esc(poner($("asunto").value))}</div>` : "";
+    $("previa").innerHTML = asunto + (esc(poner($("cuerpo").value)) || '<span class="as-meta">Escriba el mensaje…</span>');
+  }
+
+  form.addEventListener("change", (ev) => {
+    if (ev.target.name === "claves") { ev.target.checked ? ELEGIDOS.add(ev.target.value) : ELEGIDOS.delete(ev.target.value); resumen(); return; }
+    if (ev.target.name === "procedencia" || ev.target.hasAttribute("data-filtro")) { visibles(); cargar(); return; }
+    visibles();
+  });
+  $("filtro-dest").addEventListener("input", () => pintar());
+  $("marcar-todos").onclick = () => { candidatos.forEach((c) => ELEGIDOS.add(c.clave)); pintar(); };
+  $("marcar-ninguno").onclick = () => { ELEGIDOS.clear(); pintar(); };
+  $("cuerpo").addEventListener("input", previa); $("asunto").addEventListener("input", previa);
+  document.querySelectorAll("[data-var]").forEach((b) => b.onclick = () => {
+    const t = $("cuerpo"), ins = "{" + b.dataset.var + "}", i = t.selectionStart ?? t.value.length;
+    t.value = t.value.slice(0, i) + ins + t.value.slice(t.selectionEnd ?? i); t.focus(); t.selectionStart = t.selectionEnd = i + ins.length; previa();
+  });
+  form.addEventListener("submit", () => { $("boton-enviar").disabled = true; $("boton-enviar").textContent = "Enviando…"; });
+  visibles(); cargar();
+})();
+</script>
+{% endblock content %}

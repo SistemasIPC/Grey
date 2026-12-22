@@ -1,0 +1,4 @@
+<span>🏛️ <b>Asamblea N.º {{ a.numero }}</b> · {{ a.titulo }}</span>
+{% if a.id_tipo %}<span class="chip {% if a.id_tipo.codigo == 'EX' %}aviso{% endif %}">{{ a.id_tipo }}</span>{% endif %}
+{% if a.id_modalidad %}<span class="chip">{{ a.id_modalidad }}</span>{% endif %}
+<span>📅 {{ a.fecha_inicio|date:"d/m/Y" }}{% if a.fecha_fin and a.fecha_fin != a.fecha_inicio %} – {{ a.fecha_fin|date:"d/m/Y" }}{% endif %}</span>

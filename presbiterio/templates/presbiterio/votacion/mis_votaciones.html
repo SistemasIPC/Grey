@@ -1,0 +1,71 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/buscadores/_base_estilos.html' %}
+<style>
+  .mv-resumen { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin:6px 0 14px; }
+  .mv-resumen div { border:1px solid #d9dde3; border-radius:12px; padding:10px 12px; background:#fff; }
+  .mv-resumen b { display:block; font-size:22px; line-height:1.2; }
+  .mv-resumen span { font-size:12px; color:#66707c; }
+  .mv-resumen .favor b { color:#15803d; } .mv-resumen .contra b { color:#b91c1c; } .mv-resumen .blanco b { color:#66707c; }
+  .mv-voto { display:flex; gap:14px; align-items:flex-start; }
+  .mv-voto .cuerpo { flex:1; min-width:0; }
+  .mv-opcion { flex:0 0 auto; min-width:120px; text-align:center; border-radius:10px; padding:8px 10px; font-weight:700; font-size:14px; }
+  .mv-opcion small { display:block; font-weight:400; font-size:11px; opacity:.8; }
+  .mv-opcion.a_favor { background:#e7f6ec; color:#15803d; }
+  .mv-opcion.en_contra { background:#fdecec; color:#b91c1c; }
+  .mv-opcion.en_blanco, .mv-opcion.blanco { background:#f1f3f5; color:#4b5563; }
+  .mv-opcion.eleccion { background:#eef3ff; color:#1d4ed8; }
+  .mv-candidatos { margin:6px 0 0; padding-left:18px; font-size:13px; }
+  .mv-grupo { margin:18px 2px 0; font-size:13px; color:#1f2933; }
+  .mv-anulado { opacity:.65; }
+  .mv-anulado .mv-opcion { text-decoration:line-through; }
+  @media (max-width:640px) { .mv-voto { flex-direction:column; } .mv-opcion { width:100%; } }
+</style>
+<div class="act" style="max-width:1100px">
+  <div class="barra-superior"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <h1>Mis votaciones</h1>
+  <p class="nota">Histórico de los votos que usted emitió desde «Mi votación». Las votaciones que la mesa registra manualmente no guardan el voto de cada asistente, por eso no aparecen aquí.</p>
+
+  <div class="mv-resumen">
+    <div><b>{{ resumen.total }}</b><span>voto{{ resumen.total|pluralize }}{% if busco %} encontrados{% endif %}</span></div>
+    <div><b>{{ resumen.asambleas }}</b><span>asamblea{{ resumen.asambleas|pluralize }}</span></div>
+    <div class="favor"><b>{{ resumen.a_favor }}</b><span>a favor</span></div>
+    <div class="contra"><b>{{ resumen.en_contra }}</b><span>en contra</span></div>
+    <div class="blanco"><b>{{ resumen.en_blanco }}</b><span>en blanco</span></div>
+    <div><b>{{ resumen.elecciones }}</b><span>elecci{{ resumen.elecciones|pluralize:"ón,ones" }}</span></div>
+  </div>
+
+  <form method="get" class="bus-filtros">
+    <label class="texto">Buscar<input type="search" name="q" value="{{ f.q }}" placeholder="Moción, órgano o candidato"></label>
+    <label>Votación de<select name="clase"><option value="">Todo</option>
+      {% for c, texto in clases %}<option value="{{ c }}" {% if f.clase == c %}selected{% endif %}>{{ texto }}</option>{% endfor %}</select></label>
+    {% include 'presbiterio/buscadores/_filtros_asamblea.html' %}
+    <button class="boton" type="submit">Buscar</button>{% if busco %} <a class="limpiar" href="{% url 'mis_votaciones' %}">Limpiar</a>{% endif %}
+  </form>
+
+  {% for v in pagina %}
+    {% ifchanged v.asamblea.id %}<div class="bus-meta mv-grupo">{% with a=v.asamblea %}{% include 'presbiterio/buscadores/_asamblea_meta.html' %}{% endwith %}</div>{% endifchanged %}
+    <article class="bus-item mv-voto {% if not v.conto %}mv-anulado{% endif %}">
+      {% if v.clase == 'postulacion' %}
+        <div class="mv-opcion {% if v.en_blanco %}blanco{% else %}eleccion{% endif %}">{% if v.en_blanco %}En blanco{% else %}{{ v.candidatos|length }} candidato{{ v.candidatos|length|pluralize }}{% endif %}<small>{{ v.creado|date:"d/m/Y H:i" }}</small></div>
+      {% else %}
+        <div class="mv-opcion {{ v.opcion }}">{{ v.opcion_display }}<small>{{ v.creado|date:"d/m/Y H:i" }}</small></div>
+      {% endif %}
+      <div class="cuerpo">
+        <h3>{{ v.asunto }}</h3>
+        <div class="bus-meta">
+          <span class="chip">{{ v.clase_display }}</span>
+          <span class="chip {% if v.estado == 'Aprobada' or v.estado == 'Aprobada por unanimidad' %}ok{% elif not v.conto or v.estado == 'No aprobada' %}aviso{% endif %}">{{ v.estado }}</span>
+          {% if v.intento > 1 %}<span>Intento {{ v.intento }}</span>{% endif %}
+          {% if v.resultado %}<span>Resultado: {{ v.resultado }}</span>{% endif %}
+          {% if not v.conto %}<span>La votación se {% if v.estado == 'Reiniciada' %}reinició{% else %}canceló{% endif %}: este voto no quedó en el resultado.</span>{% endif %}
+        </div>
+        {% if v.candidatos %}<ul class="mv-candidatos">{% for nombre, elegido in v.candidatos %}<li>{{ nombre }}{% if elegido %} <span class="chip ok">Elegido</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <div class="bus-vacio">{% if busco %}No hay votos con esos criterios.{% else %}Todavía no ha votado desde el sistema de votación.{% endif %}</div>
+  {% endfor %}
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

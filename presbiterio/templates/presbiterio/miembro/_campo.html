@@ -1,0 +1,7 @@
+<div class="as-campo {{ clase }}">
+  {% if campo.field.widget.input_type == "checkbox" %}
+    <div style="display:flex; gap:8px; align-items:center">{{ campo }} {{ campo.label_tag }}</div>
+  {% else %}{{ campo.label_tag }} {{ campo }}{% endif %}
+  {% if campo.help_text %}<span class="ayuda">{{ campo.help_text }}</span>{% endif %}
+  {% for e in campo.errors %}<span class="error">{{ e }}</span>{% endfor %}
+</div>

@@ -1,0 +1,66 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/eventos/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab">
+    <div><h1>Configuración de eventos</h1>
+      <div class="sub">Eventos generales que realizan los órganos de {{ presbiterio.nombre }}.</div></div>
+    <a class="as-btn primario" href="{% url 'evento_general_crear' %}">+ Nuevo evento general</a>
+  </div>
+
+  <div class="ev-grid2">
+    <div>
+      {% if filas %}
+      <table class="ev-tabla">
+        <thead><tr><th>Código</th><th>Evento general</th><th>Órgano</th><th class="centro">Acceso</th><th>Realizados</th><th></th></tr></thead>
+        <tbody>
+        {% for x in filas %}{% with g=x.general %}
+          <tr {% if not g.activo %}style="opacity:.6"{% endif %}>
+            <td><b>{{ g.codigo }}</b></td>
+            <td><b>{{ g.nombre }}</b>{% if not g.activo %} <span class="as-chip">Inactivo</span>{% endif %}
+              <div class="as-meta" style="margin-top:3px"><span>{{ g.tipo }}</span>
+                <span>Capacidad: {{ g.capacidad|default:"sin límite" }}</span>
+                <span>{% if g.recurrente %}{{ g.cantidad }} por periodo · {{ g.get_frecuencia_display }}{% else %}{{ g.cantidad }} evento{{ g.cantidad|pluralize }}{% endif %}</span>
+                <span>Vigente {{ g.fecha_inicio|date:"d/m/Y" }} – {{ g.fecha_fin|date:"d/m/Y"|default:"sin fin" }}</span>
+                {% if g.condiciones.all %}<span>{{ g.condiciones.all|length }} condici{{ g.condiciones.all|length|pluralize:"ón,ones" }}</span>{% endif %}</div></td>
+            <td>{{ g.organo.descripcion }}</td>
+            <td class="centro">{% if g.publico %}<span class="as-chip abierta">Público</span>{% else %}<span class="as-chip aviso" title="{% for t in g.tipos_miembro.all %}{{ t }} {% empty %}Todos los miembros{% endfor %}">Privado</span>{% endif %}</td>
+            <td style="min-width:130px"><b>{{ x.realizados }}</b> de {{ x.esperados }}
+              <div class="ev-barra {% if x.realizados >= x.esperados %}ok{% endif %}"><span style="width:{% if x.esperados %}{% widthratio x.realizados x.esperados 100 %}{% else %}0{% endif %}%; max-width:100%"></span></div>
+              <div class="as-meta" style="margin-top:3px">{% if x.en_curso %}<span>{{ x.en_curso }} en curso</span>{% endif %}{% if x.programados %}<span>{{ x.programados }} programado{{ x.programados|pluralize }}</span>{% endif %}</div></td>
+            <td class="as-acciones"><a class="as-ico" href="{% url 'evento_general_editar' g.id %}" title="Editar">✏️</a>
+              {% if not x.total %}<form method="post" action="{% url 'evento_general_eliminar' g.id %}" onsubmit="return confirm('¿Eliminar el evento general {{ g.codigo }}?')">{% csrf_token %}<button class="as-ico borrar" title="Eliminar">🗑</button></form>{% endif %}</td>
+          </tr>
+        {% endwith %}{% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="as-card as-vacio">Todavía no hay eventos generales. Cree primero los tipos de evento y luego el evento general.</div>
+      {% endif %}
+    </div>
+
+    <div class="as-card">
+      <h3 style="margin:0 0 8px">Tipos de evento</h3>
+      <form method="post" class="as-form" style="display:flex; gap:8px; align-items:flex-end">{% csrf_token %}
+        <input type="hidden" name="accion" value="tipo">
+        <div class="as-campo" style="flex:1">{{ form_tipo.nombre.label_tag }} {{ form_tipo.nombre }}
+          {% for e in form_tipo.nombre.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+        <button class="as-btn primario" type="submit">Agregar</button>
+      </form>
+      <table class="ev-tabla" style="margin-top:12px">
+        {% for t in tipos %}
+          <tr {% if not t.activo %}style="opacity:.6"{% endif %}><td><b>{{ t.nombre }}</b>{% if not t.activo %} <span class="as-chip">Inactivo</span>{% endif %}
+            <div class="as-meta">{{ t.n }} evento{{ t.n|pluralize }} general{{ t.n|pluralize:"es" }}</div></td>
+            <td class="as-acciones" style="justify-content:flex-end">
+              <form method="post">{% csrf_token %}<input type="hidden" name="tipo" value="{{ t.id }}">
+                {% if t.activo %}<button class="as-btn claro" name="accion" value="tipo_desactivar">Desactivar</button>
+                {% else %}<button class="as-btn claro" name="accion" value="tipo_activar">Activar</button>{% endif %}
+                {% if not t.n %}<button class="as-ico borrar" name="accion" value="tipo_eliminar" title="Eliminar" onclick="return confirm('¿Eliminar el tipo {{ t.nombre }}?')">🗑</button>{% endif %}
+              </form></td></tr>
+        {% empty %}<tr><td class="as-vacio">Sin tipos de evento.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock content %}

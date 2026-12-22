@@ -1,0 +1,59 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+{% include 'presbiterio/miembro/_estilos.html' %}
+<div class="as" style="max-width:860px">
+  <div class="as-barra">
+    <a href="{% if object %}{% url 'miembro_detail' object.id %}{% else %}{% url 'miembro_list' %}{% endif %}">&#x1F860; Volver</a>
+  </div>
+  <div class="as-cab">
+    <div><h1>{% if object %}Editar miembro{% else %}Nuevo miembro{% endif %}</h1>
+      <div class="sub">{% if object %}{{ object.nombre_completo }}{% else %}Registre los datos del miembro y su cuenta de acceso.{% endif %}</div></div>
+  </div>
+
+  <form method="POST" novalidate class="as-card as-form">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="as-alerta">{{ form.non_field_errors }}</div>{% endif %}
+
+    <fieldset>
+      <legend>Datos personales</legend>
+      <div class="as-campos">
+        {% for campo in form %}{% if campo.name == "identificacion" or campo.name == "celular" or campo.name == "nombre" or campo.name == "apellido" or campo.name == "correo" %}
+          {% include 'presbiterio/miembro/_campo.html' %}
+        {% endif %}{% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Clasificación</legend>
+      <div class="as-campos">
+        {% for campo in form %}{% if campo.name == "id_tipo" or campo.name == "id_estado" or campo.name == "organizacion" %}
+          {% include 'presbiterio/miembro/_campo.html' %}
+        {% endif %}{% endfor %}
+        {% if form.presenta_informe %}{% include 'presbiterio/miembro/_campo.html' with campo=form.presenta_informe clase="ancho check" %}{% endif %}
+        {% if form.observacion %}{% include 'presbiterio/miembro/_campo.html' with campo=form.observacion clase="ancho" %}{% endif %}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Cuenta de acceso</legend>
+      <div class="as-campos">
+        {% if form.usuario %}{% include 'presbiterio/miembro/_campo.html' with campo=form.usuario clase="ancho" %}{% endif %}
+        {% for campo in form %}{% if campo.name == "password1" or campo.name == "password2" %}
+          {% include 'presbiterio/miembro/_campo.html' %}
+        {% endif %}{% endfor %}
+      </div>
+    </fieldset>
+
+    {# Campos que no estén en los grupos anteriores (por si el formulario cambia) #}
+    {% for campo in form %}{% if campo.name not in "identificacion celular correo nombre apellido id_tipo id_estado organizacion presenta_informe observacion usuario password1 password2" %}
+      {% include 'presbiterio/miembro/_campo.html' %}
+    {% endif %}{% endfor %}
+
+    <div class="as-pie">
+      <a class="as-btn claro" href="{% if object %}{% url 'miembro_detail' object.id %}{% else %}{% url 'miembro_list' %}{% endif %}">Cancelar</a>
+      <button class="as-btn primario" type="submit">{% if object %}Guardar cambios{% else %}Crear miembro{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock content %}

@@ -1,0 +1,2 @@
+<td>{% for s in fila.sesiones %}<div>Sesión {{ s.numero }}: {{ s.nombre }}</div>{% empty %}<span class="nota">No asistió a sesiones</span>{% endfor %}</td>
+<td>{% for v in fila.votos %}<div>{{ v.tipo }}: {{ v.asunto }} <span class="nota">· {{ v.voto }} · intento {{ v.intento }} ({{ v.estado|lower }})</span></div>{% empty %}<span class="nota">Sin votos registrados por el sistema</span>{% endfor %}</td>

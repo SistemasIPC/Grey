@@ -1,0 +1,55 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/mensajes/_estilos.html' %}
+<div class="as">
+  <div class="as-barra"><a href="{% url 'mensajes_historial' %}">&#x1F860; Historial de mensajes</a></div>
+  <div class="as-cab"><div><h1>{{ vista_asunto|default:"Mensaje por WhatsApp" }}</h1>
+    <div class="sub">{{ m.get_canal_display }} · {{ m.get_procedencia_display }}{% if m.evento %} · {{ m.evento.nombre }}{% endif %} ·
+      {{ m.destinatarios_descripcion }} · creado el {{ m.creado|date:"d/m/Y H:i" }}{% if m.automatico %} · aviso automático del sistema{% elif m.creado_por %} por {{ m.creado_por.get_full_name|default:m.creado_por.username }}{% endif %}</div></div></div>
+
+  {% if m.estado == 'P' %}<div class="as-alerta" style="background:#fff4e0; border-color:#f5d49a; color:#92400e">Programado para el {{ m.programado_para|date:"d/m/Y H:i" }}. Los correos saldrán a esa hora.</div>
+  {% elif m.estado == 'C' %}<div class="as-alerta">Envío cancelado: no se envió.</div>{% endif %}
+
+  <div class="ev-cifras">
+    <div><b>{{ t.total }}</b><span>destinatarios</span></div>
+    {% if m.usa_correo %}<div class="ok"><b>{{ t.correo.enviados }}</b><span>correos enviados</span></div>
+      {% if t.correo.fallidos %}<div class="aviso"><b style="color:var(--peligro)">{{ t.correo.fallidos }}</b><span>correos fallidos</span></div>{% endif %}
+      {% if t.correo.sin_dato %}<div><b>{{ t.correo.sin_dato }}</b><span>sin correo</span></div>{% endif %}{% endif %}
+    {% if m.usa_whatsapp %}<div class="ok"><b>{{ t.whatsapp.enviados }}</b><span>WhatsApp enviados</span></div>
+      <div><b>{{ t.whatsapp.pendientes|add:t.whatsapp.abiertos }}</b><span>WhatsApp por enviar</span></div>
+      {% if t.whatsapp.sin_dato %}<div><b>{{ t.whatsapp.sin_dato }}</b><span>sin celular</span></div>{% endif %}{% endif %}
+  </div>
+
+  <div class="ev-grid2">
+    <div class="as-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap"><h3 style="margin:0">Destinatarios</h3>
+        <nav class="ev-nav" style="margin:0; border:0"><a href="?" class="{% if not ver %}actual{% endif %}">Todos</a>
+          {% if t.correo.fallidos %}<a href="?ver=fallidos" class="{% if ver == 'fallidos' %}actual{% endif %}">Fallidos</a>{% endif %}
+          {% if m.usa_whatsapp %}<a href="?ver=wa_pendientes" class="{% if ver == 'wa_pendientes' %}actual{% endif %}">WhatsApp por enviar</a>{% endif %}
+          <a href="?ver=sin_dato" class="{% if ver == 'sin_dato' %}actual{% endif %}">Sin dato</a></nav></div>
+      <table class="ev-tabla" style="margin-top:8px"><thead><tr><th>Persona</th>{% if m.usa_correo %}<th>Correo</th>{% endif %}{% if m.usa_whatsapp %}<th>WhatsApp</th>{% endif %}</tr></thead><tbody>
+      {% for d in pagina %}<tr><td><b>{{ d.nombre_completo }}</b><div class="as-meta">{{ d.correo|default:"" }}{% if d.correo and d.celular %} · {% endif %}{{ d.celular }}</div></td>
+        {% if m.usa_correo %}<td><span class="mj-estado {{ d.estado_correo }}">{{ d.get_estado_correo_display }}</span>
+          {% if d.error_correo %}<div class="as-meta" style="color:var(--peligro)">{{ d.error_correo|truncatechars:90 }}</div>{% endif %}</td>{% endif %}
+        {% if m.usa_whatsapp %}<td><span class="mj-estado {{ d.estado_whatsapp }}">{{ d.get_estado_whatsapp_display }}</span></td>{% endif %}</tr>
+      {% empty %}<tr><td colspan="3" class="as-vacio">Nadie en esta vista.</td></tr>{% endfor %}
+      </tbody></table>
+      {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+    </div>
+    <div>
+      <div class="as-card"><h3>Mensaje{% if primero %} <span class="as-meta" style="font-weight:400">(como lo recibió {{ primero.nombre }})</span>{% endif %}</h3>
+        <div class="mj-previa">{% if m.usa_correo and vista_asunto %}<div class="asunto">{{ vista_asunto }}</div>{% endif %}{{ vista_cuerpo }}</div></div>
+      <div class="as-card" style="margin-top:12px"><h3>Acciones</h3>
+        <form method="post" style="display:flex; gap:8px; flex-wrap:wrap">{% csrf_token %}
+          {% if m.usa_whatsapp and m.estado == 'E' %}<a class="as-btn primario" href="{% url 'mensaje_whatsapp' m.id %}">💬 Enviar por WhatsApp</a>{% endif %}
+          {% if t.correo.fallidos and m.estado == 'E' %}<button class="as-btn claro" name="accion" value="reenviar">↻ Reenviar correos fallidos</button>{% endif %}
+          {% if m.estado == 'P' %}<button class="as-btn primario" name="accion" value="enviar_ahora">Enviar ahora</button>
+            <button class="as-btn claro" name="accion" value="cancelar" onclick="return confirm('¿Cancelar el envío programado?')">Cancelar envío</button>{% endif %}
+          {% if m.estado == 'C' %}<button class="as-btn primario" name="accion" value="enviar_ahora">Enviar ahora</button>{% endif %}
+          <a class="as-btn claro" href="{% url 'mensaje_nuevo' %}?reutilizar={{ m.id }}">📋 Reutilizar</a>
+          <button class="as-btn claro" name="accion" value="eliminar" onclick="return confirm('¿Eliminar este mensaje del historial? No se puede deshacer.')">🗑 Eliminar del historial</button>
+        </form></div>
+    </div>
+  </div>
+</div>
+{% endblock content %}

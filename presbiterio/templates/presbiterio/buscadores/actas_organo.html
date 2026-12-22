@@ -1,0 +1,37 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1100px">
+  {% include 'presbiterio/buscadores/_base.html' %}
+  <form method="get" class="bus-filtros">
+    <label>Órgano<select name="organo"><option value="">Todos los órganos</option>
+      {% for o in organos %}<option value="{{ o.id }}" {% if f.organo == o.id|stringformat:"s" %}selected{% endif %}>{{ o.descripcion }}</option>{% endfor %}</select></label>
+    <label class="texto">Asunto o título del acta<input type="search" name="q" value="{{ f.q }}" placeholder="Palabras del título, el asunto o las conclusiones"></label>
+    <label>N.º de acta<input type="number" name="numero" min="1" value="{{ f.numero }}"></label>
+    <label>Acta desde<input type="date" name="desde" value="{{ f.desde }}"></label>
+    <label>Hasta<input type="date" name="hasta" value="{{ f.hasta }}"></label>
+    <button class="boton" type="submit">Buscar</button>{% if busco %} <a class="limpiar" href="{% url 'buscar_actas_organo' %}">Limpiar</a>{% endif %}
+  </form>
+  <p class="bus-total">{{ pagina.paginator.count }} acta{{ pagina.paginator.count|pluralize }} · solo se muestran las actas confirmadas por el órgano</p>
+  {% for acta in pagina %}
+    <article class="bus-item">
+      <h3>Acta N.º {{ acta.numero }} · {{ acta.titulo }}</h3>
+      <div class="bus-meta">
+        <span>👥 <b>{{ acta.id_organo.descripcion }}</b></span>
+        <span>📅 {{ acta.fecha|date:"d/m/Y" }}</span>
+        <span class="chip {% if acta.tipo_reunion == 'E' %}aviso{% endif %}">{{ acta.get_tipo_reunion_display }}</span>
+        <span class="chip">{{ acta.get_modalidad_display }}</span>
+        {% if acta.lugar %}<span>📍 {{ acta.lugar }}</span>{% endif %}
+      </div>
+      {% if acta.asunto %}<p class="bus-texto">{{ acta.asunto|truncatechars:240 }}</p>{% endif %}
+      {% if acta.conclusiones %}<details><summary>Ver conclusiones</summary><p class="bus-texto">{{ acta.conclusiones }}</p></details>{% endif %}
+      <div class="bus-archivos">
+        {% for ar in acta.archivos.all %}
+          {% if ar.principal %}{% include 'presbiterio/buscadores/_archivo.html' with ruta_archivo='buscar_archivo_acta' etiqueta='Acta' icono='📄' %}
+          {% else %}{% include 'presbiterio/buscadores/_archivo.html' with ruta_archivo='buscar_archivo_acta' etiqueta='Soporte' icono='📎' %}{% endif %}
+        {% empty %}<p class="nota">El acta no tiene archivos cargados.</p>{% endfor %}
+      </div>
+    </article>
+  {% empty %}{% include 'presbiterio/buscadores/_vacio.html' with texto_vacio="Todavía no hay actas confirmadas." %}{% endfor %}
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

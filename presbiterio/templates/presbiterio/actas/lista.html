@@ -1,0 +1,35 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/actas/_estilos.html' %}
+<div class="act">
+  <div class="barra-superior"><a href="{% url 'organo_acta_list' %}">&#x1F860; Mis órganos</a></div>
+  <div class="acciones" style="justify-content:space-between">
+    <div><h1>Actas · {{ organo.descripcion }}</h1>
+      <p class="nota">La próxima acta será la N.º {{ siguiente }}.</p></div>
+    <a class="boton" href="{% url 'acta_create' organo.id %}">+ Nueva acta</a>
+  </div>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  <form method="get" class="carga buscar"><input type="search" name="q" value="{{ q }}" placeholder="Buscar por número, título, descripción, lugar…">
+    <input class="boton" type="submit" value="Buscar">{% if q %}<a href="{% url 'acta_list' organo.id %}">Limpiar</a>{% endif %}</form>
+  <section>
+    <table>
+      <thead><tr><th>N.º</th><th>Fecha</th><th>Reunión</th><th>Título</th><th>Archivos</th><th>Estado</th></tr></thead>
+      <tbody>
+      {% for a in actas %}
+        <tr>
+          <td><a href="{% url 'acta_detail' a.id %}"><b>{{ a.numero }}</b></a></td>
+          <td>{{ a.fecha|date:"d/m/Y" }}</td>
+          <td>{{ a.get_tipo_reunion_display }} · {{ a.get_modalidad_display }}</td>
+          <td><a href="{% url 'acta_detail' a.id %}">{{ a.titulo }}</a></td>
+          <td>{% with n=a.archivos.all|length %}{% if n %}{{ n }} archivo{{ n|pluralize }}{% else %}<span class="chip aviso">Sin archivo</span>{% endif %}{% endwith %}</td>
+          <td>{% if a.confirmada %}<span class="chip ok">Confirmada</span>{% else %}<span class="chip">Borrador</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="nota">{% if q %}No hay actas que coincidan.{% else %}Este órgano aún no tiene actas.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% include 'presbiterio/_paginador.html' with pagina=page_obj %}
+  </section>
+</div>
+{% endblock content %}

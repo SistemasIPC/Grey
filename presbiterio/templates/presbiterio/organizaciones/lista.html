@@ -1,0 +1,98 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/organizaciones/_estilos.html' %}
+
+
+
+<div class="as">
+  {% url 'menu_principal_presbiterio' as menu %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=menu volver_texto="Menú principal" %}
+  <div class="as-cab">
+    <div><h1>Organizaciones</h1><div class="sub">General → Sínodos → Presbiterios. Al crear una organización se generan sus carpetas y su plantilla.</div></div>
+    <a class="as-btn primario" href="{% url 'organizacion_crear' %}">+ Nueva organización</a>
+  </div>
+
+  <div class="og-kpis">
+    <a class="og-kpi {% if tipo == 'G' %}sel{% endif %}" href="?tipo=G"><b>{{ totales.G }}</b><span>General{{ totales.G|pluralize:"es" }}</span></a>
+    <a class="og-kpi {% if tipo == 'S' %}sel{% endif %}" href="?tipo=S"><b>{{ totales.S }}</b><span>Sínodo{{ totales.S|pluralize }}</span></a>
+    <a class="og-kpi {% if tipo == 'P' %}sel{% endif %}" href="?tipo=P"><b>{{ totales.P }}</b><span>Presbiterio{{ totales.P|pluralize }}</span></a>
+  </div>
+
+  {% if sin_carpetas %}
+    <form method="POST" action="{% url 'organizaciones_carpetas' %}" class="as-card" style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; background:#fff7e6">
+      {% csrf_token %}<span>📁 {{ sin_carpetas }} organizaci{{ sin_carpetas|pluralize:"ón,ones" }} no tiene{{ sin_carpetas|pluralize:",n" }} sus carpetas completas (por ejemplo, las creadas antes de este cambio).</span>
+      <button class="as-btn primario" type="submit">Crear carpetas faltantes</button>
+    </form>
+  {% endif %}
+
+  <form method="GET" class="as-filtros">
+    <label class="texto">Buscar<input type="search" name="q" value="{{ q }}" placeholder="Nombre, código u organización padre…"></label>
+    <label>Tipo<select name="tipo"><option value="">Todos</option>{% for v, t in tipos %}<option value="{{ v }}" {% if tipo == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Estado<select name="estado"><option value="">Todas</option><option value="activas" {% if estado == 'activas' %}selected{% endif %}>Activas</option><option value="inactivas" {% if estado == 'inactivas' %}selected{% endif %}>Inactivas</option></select></label>
+    <button class="as-btn primario" type="submit">Buscar</button>
+    {% if filtrando %}<a class="as-btn claro" href="{% url 'organizaciones' %}">Limpiar</a>{% endif %}
+  </form>
+
+  <div class="as-lista">
+    {% for o in organizaciones %}
+      <div class="as-item {% if not o.activo %}cerrada{% endif %}">
+        <div class="as-num"><small>Código</small><span style="font-size:14px">{{ o.codigo }}</span></div>
+        <div>
+          <a class="as-titulo" href="{% url 'organizacion' o.id %}">{{ o.nombre }}</a>
+          <span class="og-tipo {{ o.tipo }}">{{ o.get_tipo_display }}</span>
+          {% if not o.activo %}<span class="as-chip cerrada">Inactiva</span>{% endif %}
+          <div class="as-meta">
+            {% if o.organizacion_padre %}<span>↑ {{ o.organizacion_padre.nombre }}</span>{% endif %}
+            {% if o.tipo == 'P' %}
+              <span>{{ o.num_miembros }} miembro{{ o.num_miembros|pluralize }}</span>
+              <span>{{ o.num_asambleas }} asamblea{{ o.num_asambleas|pluralize }}</span>
+            {% else %}
+              <span>{{ o.num_dependencias }} dependencia{{ o.num_dependencias|pluralize }}</span>
+            {% endif %}
+            {% if o.carpetas_ok %}<span>📁 Carpetas completas</span>{% else %}<span class="as-chip aviso">📁 Faltan carpetas</span>{% endif %}
+          </div>
+          {% if o.activo %}
+            <div class="og-enlace">
+              <input type="text" id="linkRegistro{{ o.id }}" readonly aria-label="Enlace de registro de {{ o.nombre }}"
+                     value="{{ request.scheme }}://{{ request.get_host }}{% url 'registro_presbiterio_token' o.token %}">
+              <button class="as-btn claro" type="button" onclick="copiarLinkRegistro({{ o.id }}, this)">Copiar enlace de registro</button>
+            </div>
+            <div class="og-enlace">
+              <input type="text" id="linkMiembro{{ o.id }}" readonly aria-label="Enlace de registro de miembros de {{ o.nombre }}"
+                     value="{{ request.scheme }}://{{ request.get_host }}{% url 'registro_miembro_token' o.token %}">
+              <button class="as-btn claro" type="button" onclick="copiarLinkRegistro('Miembro{{ o.id }}', this)">Copiar enlace de miembros</button>
+            </div>
+          {% else %}
+            <div class="og-enlace-nota">Inactiva: su enlace de registro no funciona mientras esté desactivada.</div>
+          {% endif %}
+        </div>
+        <div class="as-acciones">
+          <a class="as-ico" href="{% url 'organizacion' o.id %}" title="Ver ficha">👁</a>
+          <a class="as-ico" href="{% url 'organizacion_editar' o.id %}" title="Editar">✎</a>
+          <a class="as-ico borrar" href="{% url 'organizacion_eliminar' o.id %}" title="Eliminar">🗑</a>
+        </div>
+      </div>
+    {% empty %}
+      <div class="as-card as-vacio">{% if filtrando %}No hay organizaciones que coincidan con la búsqueda.{% else %}Aún no hay organizaciones. <a href="{% url 'organizacion_crear' %}?tipo=G">Crear la organización General</a>.{% endif %}</div>
+    {% endfor %}
+  </div>
+</div>
+<style>
+  .og-enlace { display:flex; gap:8px; margin-top:8px; max-width:640px; }
+  .og-enlace input { flex:1; min-width:0; font-family:ui-monospace, Menlo, monospace; font-size:12px; color:#475569;
+                     background:var(--suave); border:1px solid var(--borde); border-radius:8px; padding:6px 8px; }
+  .og-enlace .as-btn { white-space:nowrap; padding:6px 12px; font-size:13px; }
+  .og-enlace-nota { margin-top:8px; font-size:12px; color:#66707c; }
+</style>
+<script>
+function copiarLinkRegistro(id, boton) {
+  const input = document.getElementById(String(id).startsWith("Miembro") ? "link" + id : "linkRegistro" + id);
+  const listo = () => { const t = boton.textContent; boton.textContent = "✓ Copiado"; setTimeout(() => boton.textContent = t, 2000); };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(input.value).then(listo);
+  } else {   // sin HTTPS el portapapeles no está disponible: se copia seleccionando el texto
+    input.select(); document.execCommand("copy"); listo();
+  }
+}
+</script>
+{% include 'presbiterio/_paginador.html' with pagina=pagina %}
+{% endblock content %}

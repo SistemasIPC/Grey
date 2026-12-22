@@ -1,0 +1,31 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/miembro/_estilos.html' %}
+<div class="as" style="max-width:960px">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab"><div><h1>Consistorios</h1>
+    <div class="sub">{% if a_cargo %}Usted gestiona los consistorios de todas las iglesias activas de su organización
+      ({% for motivo in a_cargo.values %}{{ motivo }}{% if not forloop.last %}; {% endif %}{% endfor %}).
+      {% else %}Consistorios de las iglesias que usted modera.{% endif %} Cada iglesia tiene un solo consistorio.</div></div></div>
+  {% include 'presbiterio/miembro/_mensajes.html' %}
+  <div class="as-lista">
+    {% for f in filas %}
+      <div class="as-item">
+        <div class="as-num"><small>Activos</small>{{ f.activos }}</div>
+        <div>
+          <a class="as-titulo" href="{% url 'consistorio' f.iglesia.id %}">{{ f.iglesia.nombre }}</a>
+          <div class="as-meta">
+            {% if f.moderacion %}<span>Moderador: {{ f.moderacion.moderador.nombre_completo }}</span>{% else %}<span class="as-chip aviso">Sin moderador</span>{% endif %}
+            {% if f.consistorio %}<span>{{ f.historicos }} integrante{{ f.historicos|pluralize }} anterior{{ f.historicos|pluralize:"es" }}</span>
+            {% else %}<span class="as-chip aviso">Consistorio sin conformar</span>{% endif %}</div>
+        </div>
+        <div class="as-acciones"><a class="as-btn primario" href="{% url 'consistorio' f.iglesia.id %}">Gestionar</a></div>
+      </div>
+    {% empty %}
+      <div class="as-card as-vacio">No tiene consistorios a cargo. Los gestionan el moderador de cada iglesia, el superusuario
+        de la organización y el secretario o moderador del órgano de evangelismo.</div>
+    {% endfor %}
+  </div>
+</div>
+{% include 'presbiterio/_paginador.html' with pagina=pagina %}
+{% endblock content %}

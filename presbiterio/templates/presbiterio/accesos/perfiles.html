@@ -1,0 +1,43 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/accesos/_estilos.html' %}
+<div class="as" style="max-width:1000px">
+  {% url 'configuracion_presbiterio' as v %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=v volver_texto="Configuración del presbiterio" %}
+  <div class="as-cab"><div><h1>Usuarios y accesos</h1><div class="sub">{{ org.nombre }}</div></div></div>
+  {% include 'presbiterio/accesos/_tabs.html' %}
+
+  <div class="as-card">
+    <p class="ac-nota">Un perfil agrupa los módulos que usa un tipo de usuario (p. ej. Secretaría, Mesa de votación, Consulta).
+      Cada usuario tiene un perfil; al cambiar los módulos de un perfil, cambian para todos sus usuarios.</p>
+    {% for p in perfiles %}
+      <div class="ac-fila">
+        <div><b>{{ p.nombre }}</b> <span class="as-chip">{{ p.num_usuarios }} usuario{{ p.num_usuarios|pluralize }}</span>
+          {% if p.descripcion %}<div class="ac-origen">{{ p.descripcion }}</div>{% endif %}
+          <div class="ac-mods">{% for m in p.nombres_modulos %}<span class="ac-mod">{{ m }}</span>{% empty %}<span class="ac-origen">Sin módulos</span>{% endfor %}</div></div>
+        <div style="display:flex; gap:6px">
+          <a class="as-btn claro" href="{% url 'perfil_usuario' p.id %}">Editar</a>
+          <form method="POST" action="{% url 'perfil_usuario_eliminar' p.id %}" onsubmit="return confirm('¿Eliminar el perfil «{{ p.nombre|escapejs }}»?{% if p.num_usuarios %} Sus {{ p.num_usuarios }} usuario(s) quedarán sin perfil y perderán esos accesos.{% endif %}')">
+            {% csrf_token %}<button class="as-btn claro" type="submit" style="color:#b42318">Eliminar</button></form>
+        </div>
+      </div>
+    {% empty %}
+      <p class="ac-nota">Aún no hay perfiles. Cree el primero: mientras un usuario no tenga perfil ni módulos extra, no ve ningún módulo.</p>
+    {% endfor %}
+    {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+  </div>
+
+  <details class="as-card" style="margin-top:14px" {% if abrir %}open{% endif %}>
+    <summary style="cursor:pointer; font-weight:700; color:var(--primario)">+ Nuevo perfil</summary>
+    <form method="POST" class="as-form" style="margin-top:12px" novalidate>
+      {% csrf_token %}
+      <div class="as-campos">
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.nombre %}
+        {% include 'presbiterio/miembro/_campo.html' with campo=form.descripcion %}
+      </div>
+      <p class="ac-nota" style="margin-top:12px"><b>Módulos del perfil</b></p>
+      {% include 'presbiterio/accesos/_checks.html' %}
+      <div class="as-pie"><button class="as-btn primario" type="submit">Crear perfil</button></div>
+    </form>
+  </details>
+</div>
+{% endblock content %}

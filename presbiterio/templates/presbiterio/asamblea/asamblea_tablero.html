@@ -1,107 +1,979 @@
 {% extends 'presbiterio/principal.html' %}
+{% load sesion_tags %}
 
 {% block content %}
+<style>
+  .tb { --borde:#e3e7ee; --suave:#f6f8fb; --texto:#1f2933; --tenue:#66707c; --primario:#1d4ed8; --ok:#067647; --peligro:#b42318;
+        color:var(--texto); font-size:14px; max-width:1280px; margin:0 auto; }
+  .tb * { box-sizing:border-box; }
+  .tb-hero { display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:flex-start;
+             background:linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #2563eb 100%); color:#fff; border-radius:18px; padding:20px 24px; margin:10px 0 14px; }
+  .tb-hero h1 { margin:2px 0 6px; font-size:24px; color:#fff; }
+  .tb-hero .eyebrow { font-size:12px; text-transform:uppercase; letter-spacing:.08em; opacity:.8; }
+  .tb-hero .meta { display:flex; flex-wrap:wrap; gap:6px; }
+  .tb-hero .pill { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.25); border-radius:999px; padding:3px 11px; font-size:12px; }
+  .tb-hero .acciones { display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
+  .tb-hero a { color:#fff; }
+  .tb-hero select { padding:6px 8px; border-radius:8px; border:0; font:inherit; max-width:320px; }
+  .tb-btn { border:0; border-radius:10px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  .tb-btn:disabled { opacity:.55; cursor:not-allowed; }
+  .tb-btn.cerrar { background:#fff; color:var(--peligro); }
+  .tb-btn.cerrar:hover:not(:disabled) { background:#fdecea; }
+  .tb-kpis { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+  .tb-kpi { background:#fff; border:1px solid var(--borde); border-radius:14px; padding:12px 14px; }
+  .tb-kpi .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--tenue); }
+  .tb-kpi .val { font-size:20px; font-weight:700; margin-top:4px; }
+  .tb-kpi .sub { font-size:12px; color:var(--tenue); margin-top:2px; }
+  .tb-kpi.ok .val { color:var(--ok); } .tb-kpi.no .val { color:var(--peligro); } .tb-kpi.aviso .val { color:#8a5a00; }
+  .tb-grid { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); gap:14px; align-items:start; }
+  .tb-col { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .tb-card { background:#fff; border:1px solid var(--borde); border-radius:16px; padding:16px 18px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+  .tb-card > h2 { font-size:15px; margin:0 0 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .tb-card > h2 .num { width:24px; height:24px; border-radius:50%; background:#eef3ff; color:var(--primario); display:inline-flex;
+                        align-items:center; justify-content:center; font-size:12px; margin-right:6px; }
+  .tb-card p { margin:6px 0; }
+  .tb-card .btn { border-radius:9px; }
+  .tb-card .enlaces { margin-top:10px; font-size:13px; display:flex; flex-wrap:wrap; gap:6px 14px; }
+  .tb-reloj { font-variant-numeric:tabular-nums; font-size:26px; font-weight:700; letter-spacing:.02em; }
+  .tb-fila { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .tb-fila select { padding:7px 9px; border:1px solid var(--borde); border-radius:8px; font:inherit; }
+  #sesiones-container { display:flex; flex-wrap:wrap; gap:6px; }
+  #sesiones-container .sesion-btn { border-radius:999px; padding:6px 14px; }
+  .tb-vacio { color:var(--tenue); font-size:13px; }
+  .tb-tabla { overflow-x:auto; }
+  .tb-tabla table { width:100%; border-collapse:collapse; font-size:13px; }
+  .tb-tabla th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--tenue); background:var(--suave); padding:8px; }
+  .tb-tabla td { padding:8px; border-bottom:1px solid #eef0f3; vertical-align:top; }
+  .estado-sesion { display:inline-block; font-size:12px; padding:2px 10px; border-radius:999px; background:#eef3ff; color:var(--primario); font-weight:600; }
+  #dialogo-cerrar-asamblea { border:0; border-radius:14px; padding:0; width:min(520px, 94vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #dialogo-cerrar-asamblea::backdrop { background:rgba(15,23,42,.45); }
+  .ca-cab, .ca-cuerpo, .ca-pie { padding:14px 18px; }
+  .ca-cab { border-bottom:1px solid #e5e7eb; } .ca-cab h3 { margin:0; color:var(--peligro); }
+  .ca-pie { border-top:1px solid #e5e7eb; display:flex; justify-content:flex-end; gap:8px; background:#f8fafc; }
+  .ca-cuerpo ul { margin:8px 0; padding-left:18px; }
+  .ca-bloqueo { padding:8px 12px; border-radius:8px; background:#fdecea; border:1px solid #f6c9c3; color:var(--peligro); margin:8px 0; }
+  /* Botones del tablero (no dependen de la hoja de estilos de la plantilla base) */
+  .tb .btn { display:inline-flex; align-items:center; gap:6px; border:1px solid transparent; border-radius:9px; padding:7px 14px;
+             font:inherit; font-size:13px; font-weight:600; cursor:pointer; line-height:1.3; transition:background .15s, box-shadow .15s; }
+  .tb .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .tb .btn-primary { background:#1d4ed8; color:#fff; } .tb .btn-primary:hover:not(:disabled) { background:#1e40af; }
+  .tb .btn-secondary { background:#fff; color:#1f2933; border-color:#d9dde3; } .tb .btn-secondary:hover:not(:disabled) { background:#f6f8fb; }
+  .tb .btn-success { background:#16a34a; color:#fff; } .tb .btn-success:hover:not(:disabled) { background:#15803d; }
+  .tb .btn-warning { background:#fff7e6; color:#8a5a00; border-color:#f5d79e; } .tb .btn-warning:hover:not(:disabled) { background:#ffefcc; }
+  .tb .btn-danger { background:#fff; color:#b42318; border-color:#f6c9c3; } .tb .btn-danger:hover:not(:disabled) { background:#fdecea; }
+  .tb #habilitar-votacion.btn-success { padding:10px 18px; font-size:14px; }
+  .tb #sesiones-container .sesion-btn.btn-primary:disabled { opacity:1; box-shadow:0 0 0 3px #c3d4ff; }
+  @media (max-width: 980px) { .tb-grid { grid-template-columns:1fr; } .tb-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+</style>
+<style>
+  .quorum-estado { display:inline-block; padding:4px 12px; border-radius:999px; font-weight:600; }
+  .quorum-ok { background:#e7f6ec; color:#067647; border:1px solid #abe0bf; }
+  .quorum-no { background:#fdecea; color:#b42318; border:1px solid #f6c9c3; }
+  .quorum-pendiente { background:#fff7e6; color:#8a5a00; border:1px solid #f5d79e; }
+  #dialogo-quorum { border:0; border-radius:14px; padding:0; width:min(560px, 94vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #dialogo-quorum::backdrop { background:rgba(15,23,42,.45); }
+  .dq-cab { padding:16px 18px; border-bottom:1px solid #e5e7eb; }
+  .dq-cab h3 { margin:0 0 4px; }
+  .dq-barra { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-top:10px; font-size:13px; }
+  .dq-barra input[type=search] { flex:1; padding:7px 9px; border:1px solid #d9dde3; border-radius:8px; }
+  .dq-lista { list-style:none; margin:0; padding:0; max-height:50vh; overflow-y:auto; }
+  .dq-lista li label { display:flex; gap:10px; align-items:center; padding:8px 18px; border-bottom:1px solid #f0f2f5; cursor:pointer; }
+  .dq-lista input { width:17px; height:17px; }
+  .dq-sub { font-size:12px; color:#66707c; }
+  .dq-pie { padding:12px 18px; border-top:1px solid #e5e7eb; display:flex; justify-content:space-between; align-items:center; gap:10px; background:#f8fafc; }
+  .dq-conteo b.ok { color:#067647; } .dq-conteo b.no { color:#b42318; }
+  .dq-grupo { position:sticky; top:0; background:#f1f5f9; padding:6px 18px; font-size:12px; font-weight:700;
+              text-transform:uppercase; letter-spacing:.03em; color:#334155; display:flex; justify-content:space-between; z-index:1; }
+  .dq-etiqueta { font-size:11px; padding:1px 8px; border-radius:999px; background:#e2e8f0; color:#334155; margin-left:6px; white-space:nowrap; }
+  .dq-persona { flex:1; min-width:0; }
+  .dq-leyenda { font-size:12px; color:#66707c; margin-top:6px; }
+  #dialogo-ver-quorum { border:0; border-radius:14px; padding:0; width:min(560px, 94vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #dialogo-ver-quorum::backdrop { background:rgba(15,23,42,.45); }
+  .vq-fila { display:flex; justify-content:space-between; gap:10px; padding:8px 18px; border-bottom:1px solid #f0f2f5; }
+</style>
+<style>
+  .mt { border:1px solid #d9dde3; border-radius:12px; background:#fff; overflow:hidden; }
+  .mt-item { padding:10px 14px; border-top:1px solid #eef0f3; display:flex; gap:10px; align-items:flex-start; }
+  .mt-item:first-child { border-top:0; }
+  .mt-item.derivada { padding-left:34px; font-size:14px; }
+  .mt-item.activa { background:#eef3ff; border-left:5px solid #1d4ed8; }
+  .mt-item.activa .mt-titulo { font-size:1.15em; }
+  .mt-item.inactiva { color:#66707c; }
+  .mt-titulo { font-weight:700; }
+  .mt-sub { font-size:12px; color:#66707c; }
+  .mt-etq { font-size:11px; padding:2px 9px; border-radius:999px; background:#f1f5f9; border:1px solid #e2e8f0; white-space:nowrap; }
+  .mt-etq.activa { background:#1d4ed8; color:#fff; border-color:#1d4ed8; font-weight:700; }
+  .mt-desc { margin:4px 0 0; white-space:pre-line; }
+</style>
+<style>
+  .vt-aviso { padding:8px 12px; border-radius:8px; background:#fff7e6; border:1px solid #f5d79e; color:#8a5a00; margin:6px 0 10px; }
+  .vt-ok { display:inline-block; padding:4px 12px; border-radius:999px; background:#e7f6ec; color:#067647; border:1px solid #abe0bf; font-weight:600; }
+  .vt-mocion { border-left:4px solid #1d4ed8; background:#eef3ff; padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .vt-modalidad label { margin-right:16px; }
+  #dialogo-votacion { border:0; border-radius:14px; padding:0; width:min(760px, 96vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #dialogo-votacion::backdrop { background:rgba(15,23,42,.45); }
+  .dv-cab, .dv-pie { padding:14px 18px; }
+  .dv-cab { border-bottom:1px solid #e5e7eb; } .dv-cab h3 { margin:0 0 4px; }
+  .dv-cuerpo { padding:14px 18px; max-height:65vh; overflow-y:auto; }
+  .dv-pie { border-top:1px solid #e5e7eb; display:flex; justify-content:flex-end; gap:8px; background:#f8fafc; }
+  .dv-sub { font-size:12px; color:#66707c; }
+  .dv-conteos { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin:10px 0; }
+  .dv-caja { border:1px solid #d9dde3; border-radius:10px; padding:10px; text-align:center; }
+  .dv-caja b { display:block; font-size:28px; }
+  .dv-caja.favor b { color:#067647; } .dv-caja.contra b { color:#b42318; } .dv-caja.blanco b { color:#475569; }
+  .dv-caja input { width:100%; font-size:22px; text-align:center; padding:6px; border:1px solid #d9dde3; border-radius:8px; }
+  .dv-sugerencia { padding:8px 12px; border-radius:8px; background:#f5f7fa; border:1px solid #d9dde3; font-size:13px; margin:8px 0; }
+  .dv-tabla { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  .dv-tabla th, .dv-tabla td { padding:6px 8px; border-bottom:1px solid #eef0f3; text-align:left; }
+  .dv-tabla th { background:#f5f7fa; font-size:11px; text-transform:uppercase; color:#66707c; }
+  .dv-tabla tr.pendiente td { color:#94a3b8; }
+  .dv-op-a_favor { color:#067647; font-weight:600; } .dv-op-en_contra { color:#b42318; font-weight:600; }
+  .dv-op-en_blanco { color:#475569; font-weight:600; }
+  .dv-exceso { color:#b42318; font-weight:600; }
+  .dv-opcion-unanimidad { display:inline-flex; gap:8px; align-items:center; padding:8px 14px; border:2px solid #16a34a;
+                          border-radius:10px; color:#067647; font-weight:700; cursor:pointer; margin-bottom:8px; }
+  .dv-opcion-unanimidad input { width:18px; height:18px; accent-color:#16a34a; }
+  .dv-unanimidad { padding:10px 12px; border-radius:8px; background:#e7f6ec; border:1px solid #abe0bf; color:#067647; font-weight:600; margin:6px 0 10px; }
+  .dv-vivo { display:inline-block; width:8px; height:8px; border-radius:50%; background:#16a34a; margin-right:6px; animation:dvlat 1.2s infinite; }
+  @keyframes dvlat { 50% { opacity:.25; } }
+</style>
 
-<div class="barra-superior">
-    <div>
-        <h1> {{request.user|title}}</h1>
+<div class="tb">
+{% if not asamblea %}
+  <div class="tb-hero">
+    <div><div class="eyebrow">Tablero de la asamblea</div><h1>No hay una asamblea abierta</h1>
+      <div>El tablero muestra solo asambleas en estado «Abierta».</div></div>
+    <div class="acciones"><a href="{% url 'asambleas' %}">Ver asambleas</a><a href="{% url 'menu_principal_presbiterio' %}">Menú principal</a></div>
+  </div>
+{% else %}
+
+<!-- ====================== ENCABEZADO ====================== -->
+<div class="tb-hero">
+  <div>
+    <div class="eyebrow">Tablero de la asamblea</div>
+    <h1>{{ asamblea }}</h1>
+    <div class="meta">
+      <span class="pill">● {{ asamblea.id_estado }}</span>
+      {% if asamblea.id_tipo %}<span class="pill">{{ asamblea.id_tipo }}</span>{% endif %}
+      <span class="pill">{{ asamblea.fecha_inicio|date:"d/m/Y" }}{% if asamblea.fecha_fin != asamblea.fecha_inicio %} – {{ asamblea.fecha_fin|date:"d/m/Y" }}{% endif %}</span>
+      {% if asamblea.id_modalidad %}<span class="pill">{{ asamblea.id_modalidad }}</span>{% endif %}
+      <span class="pill">{{ request.user.get_full_name|default:request.user.username }}</span>
     </div>
+  </div>
+  <div class="acciones">
+    {% if asambleas_abiertas|length > 1 %}
+      <form method="get"><select name="asamblea" onchange="this.form.submit()" aria-label="Cambiar de asamblea">
+        {% for a in asambleas_abiertas %}<option value="{{ a.id }}" {% if a.id == asamblea.id %}selected{% endif %}>N.º {{ a.numero }} · {{ a.titulo }}</option>{% endfor %}
+      </select></form>
+    {% endif %}
+    <button type="button" id="cerrar-asamblea" class="tb-btn cerrar">Cerrar asamblea</button>
+    <span style="font-size:13px"><a href="{% url 'asamblea' asamblea.id %}">Ficha de la asamblea</a> · <a href="{% url 'menu_principal_presbiterio' %}">Menú principal</a></span>
+  </div>
+</div>
 
+<!-- ====================== INDICADORES ====================== -->
+<div class="tb-kpis">
+  <div class="tb-kpi {% if sesion_activa.estado == 'EC' %}ok{% elif sesion_activa %}aviso{% endif %}">
+    <div class="lbl">Sesión</div>
+    <div class="val">{% if sesion_activa %}{{ sesion_activa.get_estado_display }}{% else %}Sin sesión{% endif %}</div>
+    <div class="sub">{% if sesion_activa %}{{ sesion_activa }}{% else %}{{ sesiones|length }} configurada{{ sesiones|length|pluralize }}{% endif %}</div>
+  </div>
+  <div class="tb-kpi {% if quorum_ok %}ok{% elif quorum %}no{% elif sesion_activa %}aviso{% endif %}">
+    <div class="lbl">Quórum</div>
+    <div class="val">{% if quorum %}{{ quorum.presentes }} / {{ quorum.total_activos }}{% elif sesion_activa %}Pendiente{% else %}—{% endif %}</div>
+    <div class="sub">{% if quorum %}{% if quorum.aprobado %}Hay quórum{% else %}No hay quórum{% endif %} · mínimo {{ quorum.requeridos }}{% else %}Sin verificar{% endif %}</div>
+  </div>
+  <div class="tb-kpi">
+    <div class="lbl">Actividad en curso</div>
+    <div class="val" style="font-size:16px">{{ actividad_en_curso.actividad|default:"Ninguna" }}</div>
+    <div class="sub">{% if actividad_en_curso %}desde {{ actividad_en_curso.inicio|time:"H:i" }}{% else %}Seleccione una actividad{% endif %}</div>
+  </div>
+  <div class="tb-kpi {% if asamblea.habilita_votacion %}ok{% endif %}">
+    <div class="lbl">Votación</div>
+    <div class="val">{% if asamblea.habilita_votacion %}Habilitada{% else %}Cerrada{% endif %}</div>
+    <div class="sub">{% if proceso_votacion %}{{ proceso_votacion.mocion.titulo|truncatechars:40 }}{% elif proceso_postulacion %}{{ proceso_postulacion.eleccion.nombre|truncatechars:40 }}{% else %}Sin votación abierta{% endif %}</div>
+  </div>
+</div>
 
+<div class="tb-grid">
+<!-- ====================== COLUMNA: CONDUCCIÓN ====================== -->
+<div class="tb-col">
 
-    {% if request.user.is_authenticated %}
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">logout</button>
-            </form>
+  <!-- SESIÓN -->
+  <div class="tb-card" id="panel-sesion">
+    <h2><span><span class="num">1</span>Sesión</span>
+      {% if sesion_activa %}<span class="estado-sesion estado-{{ sesion_activa.estado }}">{{ sesion_activa.get_estado_display }}</span>{% endif %}</h2>
+    {% if sesion_activa %}
+      <p><b>{{ sesion_activa }}</b> · inicio {{ sesion_activa.hora_inicio|date:"d/m/Y H:i" }}</p>
+      <div class="tb-reloj" id="cronometro" data-segundos="{{ segundos_efectivos }}"
+           data-corriendo="{% if sesion_activa.estado == 'EC' %}1{% else %}0{% endif %}">{{ sesion_activa.duracion_efectiva|duracion }}</div>
+      <div class="tb-vacio">Tiempo efectivo</div>
+      {% if pausa_abierta %}
+        <p class="vt-aviso">En pausa desde <b>{{ pausa_abierta.inicio|time:"H:i:s" }}</b>
+          (<span id="cronometro-pausa" data-segundos="{{ segundos_pausa_actual }}">{{ pausa_abierta.duracion|duracion }}</span>){% if pausa_abierta.motivo %} – {{ pausa_abierta.motivo }}{% endif %}</p>
+      {% endif %}
+      <div class="tb-fila" style="margin-top:10px">
+        {% if sesion_activa.estado == 'EC' %}
+          <button class="btn btn-warning accion-sesion" data-url="{% url 'accion_sesion' sesion_activa.id 'pausar' %}"
+                  data-confirmar="¿Pausar la sesión? La votación se deshabilitará." data-pedir-motivo="1">Pausar</button>
         {% else %}
-             <a href="{% url 'login' %}">Ingresar </a>
+          <button class="btn btn-success accion-sesion" data-url="{% url 'accion_sesion' sesion_activa.id 'reanudar' %}"
+                  data-confirmar="¿Reanudar la sesión?">Reanudar</button>
         {% endif %}
-<a href="{% url 'menu_principal' %}">Menu principal </a>
+        <button class="btn btn-danger accion-sesion" data-url="{% url 'accion_sesion' sesion_activa.id 'cerrar' %}"
+                data-confirmar="¿Cerrar definitivamente la sesión? Esta acción no se puede deshacer.">Cerrar sesión</button>
+      </div>
+    {% else %}
+      {% with programadas=sesiones|dictsort:"numero" %}
+      <p class="tb-vacio">No hay ninguna sesión en curso.</p>
+      <div class="tb-fila">
+        <select id="sesion-a-iniciar">
+          {% for s in programadas %}{% if s.estado == 'PR' %}
+            <option value="{% url 'accion_sesion' s.id 'iniciar' %}">{{ s }}{% if s.hora_programada_inicio %} ({{ s.hora_programada_inicio|time:"H:i" }}){% endif %}</option>
+          {% endif %}{% endfor %}
+        </select>
+        <button id="iniciar-sesion" class="btn btn-primary">Iniciar sesión</button>
+      </div>
+      {% endwith %}
+    {% endif %}
+    <div class="enlaces"><a href="{% url 'sesiones' asamblea.id %}">Configurar sesiones</a><a href="{% url 'asistentes' asamblea.id %}">Asistentes</a></div>
+  </div>
+
+  <!-- QUÓRUM -->
+  <div class="tb-card">
+    <h2><span><span class="num">2</span>Quórum</span>
+      {% if sesion_activa %}{% if quorum %}<span class="quorum-estado {% if quorum.aprobado %}quorum-ok{% else %}quorum-no{% endif %}">{% if quorum.aprobado %}✓ Hay quórum{% else %}✗ No hay quórum{% endif %}</span>
+      {% else %}<span class="quorum-estado quorum-pendiente">Pendiente</span>{% endif %}{% endif %}</h2>
+    {% if sesion_activa %}
+      {% if quorum %}
+        <p>{{ quorum.presentes }} de {{ quorum.total_activos }} asistentes activos presentes (mínimo {{ quorum.requeridos }}) · verificado a las {{ quorum.fecha|time:"H:i:s" }}</p>
+        {% if not quorum.aprobado %}<p class="tb-vacio">Las demás actividades y la votación están bloqueadas hasta que haya quórum.</p>{% endif %}
+      {% else %}
+        <p class="tb-vacio">La primera actividad de la sesión es verificar el quórum; las demás se habilitan cuando se cumple.</p>
+      {% endif %}
+    {% else %}<p class="tb-vacio">Disponible con una sesión iniciada.</p>{% endif %}
+    <div class="tb-fila">
+      <button type="button" id="verificar-quorum" class="btn btn-primary"
+              data-url="{% if sesion_activa %}{% url 'quorum_sesion' sesion_activa.id %}{% endif %}">Verificar quórum</button>
+      <button type="button" id="ver-quorum" class="btn btn-secondary">Ver quórum</button>
+    </div>
+  </div>
+
+  <!-- ACTIVIDAD -->
+  <div class="tb-card">
+    <h2><span><span class="num">3</span>Actividad en curso</span></h2>
+    {% if sesion_activa.estado != 'EC' %}<p class="tb-vacio">Disponible solo con una sesión en curso.</p>
+    {% elif not quorum_ok %}<p class="tb-vacio">Verifique el quórum para habilitar las actividades.</p>
+    {% else %}<p class="tb-vacio">Cada cambio queda registrado en {{ sesion_activa }}.</p>{% endif %}
+    <div id="sesiones-container">
+      {% for actividad in actividades %}
+        <button class="sesion-btn btn {% if actividad_en_curso.actividad_id == actividad.id %}btn-primary{% else %}btn-secondary{% endif %}"
+                data-id="{{ actividad.id }}"
+                {% if sesion_activa.estado != 'EC' or not quorum_ok or actividad_en_curso.actividad_id == actividad.id %}disabled{% endif %}>
+          {{ actividad.descripcion }}
+        </button>
+      {% endfor %}
+    </div>
+  </div>
 </div>
 
+<!-- ====================== COLUMNA: VOTACIÓN Y ASUNTOS ====================== -->
+<div class="tb-col">
+  <div class="tb-card" id="panel-votacion">
+    <h2><span><span class="num">4</span>Votación</span></h2>
+{% if asamblea.habilita_votacion %}
+    <span class="vt-ok">✓ Votación habilitada</span>
+    {% if proceso_votacion %}
+      <div class="vt-mocion">
+        <b>{{ proceso_votacion.mocion.titulo }}</b> <span class="dv-sub" id="vt-intento">· Intento {{ proceso_votacion.intento }}</span>
+        <div class="dv-sub">{{ proceso_votacion.mocion.tipo }} · Votación: {{ proceso_votacion.mocion.caracteristicas.votacion }}{% if proceso_votacion.mocion.caracteristicas.detalle_votacion %} ({{ proceso_votacion.mocion.caracteristicas.detalle_votacion }}){% endif %}</div>
+      </div>
+      <div class="vt-modalidad">
+        <b>Modalidad de registro:</b><br>
+        {% for valor, nombre in modalidades_votacion %}
+          <label><input type="radio" name="modalidad-votacion" value="{{ valor }}" {% if proceso_votacion.modalidad == valor %}checked{% endif %}
+                 {% if valor == 'S' and not proceso_votacion.regla.se_vota %}disabled{% endif %}> {{ nombre }}</label>
+        {% endfor %}
+        {% if not proceso_votacion.regla.se_vota %}<div class="dv-sub">Esta moción no se vota ({{ proceso_votacion.mocion.caracteristicas.votacion }}): registre la decisión manualmente.</div>{% endif %}
+      </div>
+      <p>
+        <button type="button" id="ir-votacion" class="btn btn-primary">Ir a votación</button>
+        <button type="button" class="btn btn-warning reiniciar-votacion">Reiniciar votación</button>
+      </p>
+    {% endif %}
+    {% if proceso_postulacion %}
+      <div class="vt-mocion">
+        <b>Postulación: {{ proceso_postulacion.eleccion.nombre }}</b> <span class="dv-sub" id="vp-intento">· Intento {{ proceso_postulacion.intento }}</span>
+        <div class="dv-sub">{{ proceso_postulacion.eleccion.puestos }} puesto{{ proceso_postulacion.eleccion.puestos|pluralize }} · {{ proceso_postulacion.tipo_votacion_display }}: {{ proceso_postulacion.instruccion }}</div>
+      </div>
+      <div class="vt-modalidad">
+        <b>Modalidad de registro:</b><br>
+        {% for valor, nombre in modalidades_votacion %}
+          <label><input type="radio" name="modalidad-postulacion" value="{{ valor }}" {% if proceso_postulacion.modalidad == valor %}checked{% endif %}> {{ nombre }}</label>
+        {% endfor %}
+      </div>
+      <p>
+        <button type="button" id="ir-votacion-postulacion" class="btn btn-primary">Ir a votación</button>
+        <button type="button" class="btn btn-warning reiniciar-votacion-postulacion">Reiniciar votación</button>
+      </p>
+    {% endif %}
+    <button id="habilitar-votacion" class="btn btn-danger" data-habilitada="1">Deshabilitar votación</button>
+{% else %}
+    {% if sesion_activa %}<p class="dv-sub">Actividad en curso: <b>{{ asamblea.id_sesion|default:"ninguna" }}</b></p>{% endif %}
+    {% if sesion_activa.estado != 'EC' %}
+      <div class="vt-aviso">La votación se habilita con una sesión en curso.</div>
+    {% elif not quorum_ok %}
+      <div class="vt-aviso">La votación se habilita cuando la sesión tiene quórum.</div>
+    {% elif not asamblea.id_sesion %}
+      <div class="vt-aviso">Seleccione la actividad en curso para habilitar la votación.</div>
+    {% elif actividad_es_mocion and not hay_mocion_activa %}
+      <div class="vt-aviso">No hay moción activa. Active una moción en el <a href="{% url 'mociones' asamblea.id %}">tablero de mociones</a> para habilitar la votación.</div>
+    {% elif actividad_es_informe and not informe_activo %}
+      <div class="vt-aviso">No se está recibiendo ningún informe. Reciba uno en <a href="{% url 'informes_asamblea' asamblea.id %}">Recibir informes</a> para habilitar la votación.</div>
+    {% elif actividad_es_postulacion and not postulacion_activa %}
+      <div class="vt-aviso">No hay postulación activa. Active una en <a href="{% url 'postulacion_hacer' asamblea.id %}">Hacer postulaciones</a> para habilitar la votación.</div>
+    {% endif %}
+    <button id="habilitar-votacion" class="btn btn-success"
+            {% if sesion_activa.estado != 'EC' or not quorum_ok or not asamblea.id_sesion or actividad_es_mocion and not hay_mocion_activa or actividad_es_postulacion and not postulacion_activa or actividad_es_informe and not informe_activo %}disabled{% endif %}>
+        Habilitar votación
+    </button>
+{% endif %}
+  </div>
 
-
-<h2  >Tablero de la Asamblea</h2>
-<h1>{{ asamblea }} </h1>
-<!-- Sección de Sesiones de Asamblea -->
-<h3>Sesiones</h3>
-<div id="sesiones-container">
-    {% for sesion in sesiones %}
-
-        <button class="sesion-btn btn {% if asamblea.id_sesion.id == sesion.id %}btn-primary{% else %}btn-secondary{% endif %}" data-id="{{ sesion.id }}">
-            {{ sesion.descripcion }}
-        </button>
+  <div class="tb-card">
+    <h2><span>Moción en tratamiento</span></h2>
+{% if mocion_tratamiento %}
+  {% with principal=mocion_tratamiento.0 derivadas=mocion_tratamiento.1 activa=mocion_tratamiento.2 %}
+  <div class="mt">
+    <div class="mt-item {% if activa.id == principal.id %}activa{% else %}inactiva{% endif %}">
+      <div style="flex:1">
+        <div class="mt-titulo">{{ principal.titulo }}</div>
+        <div class="mt-sub">Moción principal ·
+          {% if principal.id_organo_presenta %}Órgano: {{ principal.id_organo_presenta }}
+          {% else %}Propone: {{ principal.id_asistente_presenta.id_miembro.nombre_completo|default:"—" }} · Secunda: {{ principal.id_asistente_secunda.id_miembro.nombre_completo|default:"—" }}{% endif %}
+        </div>
+        {% if activa.id == principal.id and principal.mocion %}<p class="mt-desc">{{ principal.mocion }}</p>{% endif %}
+      </div>
+      <span class="mt-etq {% if activa.id == principal.id %}activa{% endif %}">
+        {% if activa.id == principal.id %}● EN TRATAMIENTO{% else %}{{ principal.id_estado }}{% endif %}
+      </span>
+    </div>
+    {% for d in derivadas %}
+    <div class="mt-item derivada {% if activa.id == d.id %}activa{% else %}inactiva{% endif %}">
+      <div style="flex:1">
+        <div class="mt-titulo">↳ {{ d.titulo }}</div>
+        <div class="mt-sub">{{ d.id_tipo }} · Propone: {{ d.id_asistente_presenta.id_miembro.nombre_completo|default:"—" }} · Secunda: {{ d.id_asistente_secunda.id_miembro.nombre_completo|default:"—" }}</div>
+        {% if activa.id == d.id and d.mocion %}<p class="mt-desc">{{ d.mocion }}</p>{% endif %}
+      </div>
+      <span class="mt-etq {% if activa.id == d.id %}activa{% endif %}">
+        {% if activa.id == d.id %}● EN TRATAMIENTO{% else %}{{ d.id_estado }}{% endif %}
+      </span>
+    </div>
     {% endfor %}
+  </div>
+  {% endwith %}
+{% else %}
+  <p class="tb-vacio">No hay ninguna moción en tratamiento.</p>
+{% endif %}
+    <div class="enlaces"><a href="{% url 'mociones' asamblea.id %}">Tablero de mociones</a></div>
+  </div>
+
+  <div class="tb-card">
+    <h2><span>Informe en recepción</span></h2>
+    {% if informe_activo %}
+      <div class="mt"><div class="mt-item activa"><div style="flex:1">
+        <div class="mt-titulo">Se está recibiendo el informe de {{ informe_activo.tipo|lower }}: {{ informe_activo.presentador }}</div>
+        <div class="mt-sub">{% if informe_activo.titulo %}{{ informe_activo.titulo }} · {% endif %}
+          {% for a in informe_activo.archivos %}<a href="{{ a.url }}" target="_blank" rel="noopener">{{ a.nombre }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+      </div><span class="mt-etq activa">● EN RECEPCIÓN</span></div></div>
+    {% else %}<p class="tb-vacio">No se está recibiendo ningún informe.</p>{% endif %}
+    <div class="enlaces"><a href="{% url 'informes_asamblea' asamblea.id %}">Recibir informes</a></div>
+  </div>
+
+  <div class="tb-card">
+    <h2><span>Postulación activa</span></h2>
+    {% if postulacion_activa %}
+      <div class="mt"><div class="mt-item activa"><div style="flex:1">
+        <div class="mt-titulo">{{ postulacion_activa.organo }}{% if postulacion_activa.cargo %} · Cargo: {{ postulacion_activa.cargo }}{% endif %}</div>
+        <div class="mt-sub">{{ postulacion_activa.puestos }} puesto{{ postulacion_activa.puestos|pluralize }} a elegir · {{ postulacion_activa.candidatos|length }} postulado{{ postulacion_activa.candidatos|length|pluralize }}:
+          {% for c in postulacion_activa.candidatos %}{{ c.nombre }}{% if c.tipo %} ({{ c.tipo }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+      </div><span class="mt-etq activa">● EN VOTACIÓN</span></div></div>
+    {% else %}<p class="tb-vacio">No hay ninguna postulación activa.</p>{% endif %}
+    <div class="enlaces"><a href="{% url 'postulacion_configurar' asamblea.id %}">Configurar postulaciones</a>
+      <a href="{% url 'postulacion_hacer' asamblea.id %}">Hacer postulaciones</a></div>
+  </div>
 </div>
-<br><br>
+</div>
 
-<!-- Sección de Habilitar Votación -->
-<h3>Habilitar Votación</h3>
-<button id="habilitar-votacion" class=" btn {% if asamblea.habilita_votacion %}btn-success{% else %}btn-danger{% endif %}">
-    {% if asamblea.habilita_votacion %} Votación habilitada{% else %}Habilitar Votación{% endif %}
-</button>
-<br><br>
-
-<!-- Sección de Estado de Asamblea -->
-<h3>Estado de la Asamblea</h3>
-<div id="estado-container">
-    {% for estado in estados_asamblea %}
-        <button class="estado-btn btn {% if asamblea.id_estado.id == estado.id %}btn-primary{% else %}btn-secondary{% endif %}" data-id="{{ estado.id }}">
-            {{ estado.descripcion }}
-        </button>
+<!-- ====================== REGISTRO DE SESIONES (al final) ====================== -->
+<div class="tb-card" style="margin-top:14px">
+  <h2><span>Registro de sesiones</span><span class="tb-vacio">{{ sesiones|length }} sesi{{ sesiones|length|pluralize:"ón,ones" }}</span></h2>
+  <div class="tb-tabla">
+<table class="tabla">
+    <thead><tr><th>Sesión</th><th>Estado</th><th>Inicio</th><th>Quórum</th><th>Actividades</th><th>Pausas</th><th>Cierre</th><th>Duración efectiva</th></tr></thead>
+    <tbody>
+    {% for s in sesiones %}
+        <tr>
+            <td>{{ s }}</td>
+            <td>{{ s.get_estado_display }}</td>
+            <td>{{ s.hora_inicio|time:"H:i:s"|default:"—" }}</td>
+            <td>
+                {% for v in s.verificaciones_quorum.all %}
+                    {{ v.fecha|time:"H:i:s" }}: {{ v.presentes }}/{{ v.total_activos }} {% if v.aprobado %}✓{% else %}✗{% endif %}<br>
+                {% empty %}—{% endfor %}
+            </td>
+            <td>
+                {% for a in s.actividades.all %}
+                    {{ a.actividad }}: {{ a.inicio|time:"H:i:s" }} – {{ a.fin|time:"H:i:s"|default:"en curso" }}<br>
+                {% empty %}—{% endfor %}
+            </td>
+            <td>
+                {% for p in s.pausas.all %}
+                    {{ p.inicio|time:"H:i:s" }} – {{ p.fin|time:"H:i:s"|default:"en curso" }}{% if p.motivo %} ({{ p.motivo }}){% endif %}<br>
+                {% empty %}—{% endfor %}
+            </td>
+            <td>{{ s.hora_cierre|time:"H:i:s"|default:"—" }}</td>
+            <td>{% if s.hora_inicio %}{{ s.duracion_efectiva|duracion }}{% else %}—{% endif %}</td>
+        </tr>
+    {% empty %}
+        <tr><td colspan="8">No hay sesiones configuradas.</td></tr>
     {% endfor %}
+    </tbody>
+</table>
+  </div>
+</div>
+
+<dialog id="dialogo-quorum">
+    <div class="dq-cab">
+        <h3>Verificar quórum</h3>
+        <div class="dq-sub" id="dq-sesion"></div>
+        <div class="dq-barra">
+            <input type="search" id="dq-buscar" placeholder="Buscar asistente...">
+            <label><input type="checkbox" id="dq-todos"> Todos</label>
+        </div>
+        <div class="dq-leyenda" id="dq-leyenda"></div>
+    </div>
+    <ul class="dq-lista" id="dq-lista"></ul>
+    <div class="dq-pie">
+        <span class="dq-conteo" id="dq-conteo"></span>
+        <span>
+            <button type="button" class="btn btn-secondary" id="dq-cancelar">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="dq-guardar">Guardar verificación</button>
+        </span>
+    </div>
+</dialog>
+
+<dialog id="dialogo-ver-quorum">
+    <div class="dq-cab">
+        <h3>Quórum de la sesión</h3>
+        <div class="dq-sub" id="vq-sesion"></div>
+        <div id="vq-estado" style="margin-top:8px"></div>
+    </div>
+    <div class="dq-lista" id="vq-lista"></div>
+    <div class="dq-pie">
+        <span class="dq-sub" id="vq-conteo"></span>
+        <button type="button" class="btn btn-secondary" id="vq-cerrar">Cerrar</button>
+    </div>
+</dialog>
+<dialog id="dialogo-votacion">
+    <div class="dv-cab">
+        <h3 id="dv-titulo"></h3>
+        <div class="dv-sub" id="dv-sub"></div>
+    </div>
+    <div class="dv-cuerpo" id="dv-cuerpo"></div>
+    <div class="dv-pie">
+        <button type="button" class="btn btn-secondary" id="dv-cerrar">Volver</button>
+        <button type="button" class="btn btn-warning reiniciar-votacion">Reiniciar votación</button>
+        <button type="button" class="btn btn-primary" id="dv-registrar">Cerrar votación</button>
+    </div>
+</dialog>
+{{ proceso_votacion|json_script:"datos-votacion" }}
+{% include 'presbiterio/postulaciones/_tablero_votacion.html' %}
+
+<!-- ====================== CERRAR ASAMBLEA ====================== -->
+<dialog id="dialogo-cerrar-asamblea">
+  <div class="ca-cab"><h3>Cerrar la asamblea</h3><div class="dv-sub">{{ asamblea }}</div></div>
+  <div class="ca-cuerpo">
+    {% if cierre.sesiones_activas %}<div class="ca-bloqueo">Hay una sesión en curso o pausada: ciérrela antes de cerrar la asamblea.</div>{% endif %}
+    {% if cierre.votacion_abierta %}<div class="ca-bloqueo">Hay una votación abierta: regístrela o deshabilítela antes de cerrar la asamblea.</div>{% endif %}
+    <p>Al cerrarla, la asamblea queda en estado <b>Cerrada</b>, sale del tablero y sus módulos quedan solo para consulta.</p>
+    {% if cierre.sesiones_sin_realizar or cierre.mociones_pendientes or cierre.informes_sin_votar or cierre.postulaciones_sin_votar %}
+      <p><b>Quedará pendiente:</b></p>
+      <ul>
+        {% if cierre.sesiones_sin_realizar %}<li>{{ cierre.sesiones_sin_realizar }} sesi{{ cierre.sesiones_sin_realizar|pluralize:"ón,ones" }} sin realizar</li>{% endif %}
+        {% if cierre.mociones_pendientes %}<li>{{ cierre.mociones_pendientes }} moci{{ cierre.mociones_pendientes|pluralize:"ón,ones" }} sin votar</li>{% endif %}
+        {% if cierre.informes_sin_votar %}<li>{{ cierre.informes_sin_votar }} informe{{ cierre.informes_sin_votar|pluralize }} sin votar</li>{% endif %}
+        {% if cierre.postulaciones_sin_votar %}<li>{{ cierre.postulaciones_sin_votar }} postulaci{{ cierre.postulaciones_sin_votar|pluralize:"ón,ones" }} sin votar</li>{% endif %}
+      </ul>
+    {% endif %}
+    <label style="display:flex; gap:8px; align-items:center; margin-top:10px">
+      <input type="checkbox" id="ca-confirmo" {% if cierre.sesiones_activas or cierre.votacion_abierta %}disabled{% endif %}>
+      Confirmo que deseo cerrar la asamblea.</label>
+  </div>
+  <div class="ca-pie">
+    <button type="button" class="btn btn-secondary" id="ca-cancelar">Cancelar</button>
+    <button type="button" class="btn btn-danger" id="ca-cerrar" data-asamblea="{{ asamblea.id }}" disabled>Cerrar asamblea</button>
+  </div>
+</dialog>
+{% endif %}
 </div>
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-    // Cambiar sesión de asamblea
+    if (!document.getElementById("panel-sesion")) return;   // no hay asamblea abierta
+    const CSRF = "{{ csrf_token }}";
+
+    // Envía un POST y recarga; si el servidor responde error, lo muestra
+    function enviar(url, datos) {
+        return fetch(url, {
+            method: "POST",
+            headers: {"Content-Type": "application/x-www-form-urlencoded", "X-CSRFToken": CSRF},
+            body: new URLSearchParams(datos || {})
+        })
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => {
+            if (!ok || j.status !== "success") alert(j.message || "No se pudo completar la acción");
+            location.reload();
+        })
+        .catch(() => alert("Error de conexión"));
+    }
+
+    // ---- Cronómetros (cuentan a partir de los segundos calculados en el servidor)
+    function formato(seg) {
+        const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = seg % 60;
+        return [h, m, s].map(n => String(n).padStart(2, "0")).join(":");
+    }
+    const crono = document.getElementById("cronometro");
+    const cronoPausa = document.getElementById("cronometro-pausa");
+    const t0 = Date.now();
+    if (crono || cronoPausa) {
+        setInterval(() => {
+            const dt = Math.floor((Date.now() - t0) / 1000);
+            if (crono && crono.dataset.corriendo === "1")
+                crono.textContent = formato(parseInt(crono.dataset.segundos) + dt);
+            if (cronoPausa)
+                cronoPausa.textContent = formato(parseInt(cronoPausa.dataset.segundos) + dt);
+        }, 1000);
+    }
+
+    // ---- Quórum: verificar y ver ----
+    const dlg = document.getElementById("dialogo-quorum");
+    if (dlg) {
+    const URL_QUORUM = document.getElementById("verificar-quorum").dataset.url;
+    const normq = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const crear = (tag, props = {}, ...hijos) => {
+        const n = Object.assign(document.createElement(tag), props);
+        hijos.flat().forEach(h => h != null && n.append(h));
+        return n;
+    };
+    let dq = null;                 // datos del servidor
+    const marcados = new Set();    // asistentes que quedarán asociados a la sesión al guardar
+    let contadoresGrupo = [];      // [{span, lista}] para actualizar "x de y" sin redibujar
+
+    async function cargarQuorum() {
+        if (!URL_QUORUM) { alert("Inicie una sesión para ver o verificar el quórum."); return null; }
+        try {
+            const r = await fetch(URL_QUORUM, {headers: {"Accept": "application/json"}});
+            const j = await r.json();
+            if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo cargar la lista");
+            return j;
+        } catch (e) { alert(e.message); return null; }
+    }
+
+    // Agrupa por tipo de miembro (orden alfabético en español) y ordena por apellido
+    function agrupar(lista) {
+        const grupos = new Map();
+        lista.forEach(a => {
+            const tipo = (a.miembro && a.miembro.tipo_miembro) || "Sin tipo";
+            if (!grupos.has(tipo)) grupos.set(tipo, []);
+            grupos.get(tipo).push(a);
+        });
+        const nombre = a => `${a.miembro.apellido} ${a.miembro.nombre}`;
+        // Orden de los grupos: Ministro, luego Anciano, luego los demás alfabéticamente
+        const prioridad = tipo => {
+            const t = normq(tipo);
+            return t.startsWith("ministro") ? 0 : t.startsWith("anciano") ? 1 : 2;
+        };
+        return [...grupos.entries()]
+            .sort(([x], [y]) => (prioridad(x) - prioridad(y)) || x.localeCompare(y, "es"))
+            .map(([tipo, items]) => [tipo, items.sort((p, q) => nombre(p).localeCompare(nombre(q), "es"))]);
+    }
+
+    // ---------- Verificar quórum ----------
+    const esPresente = a => marcados.has(a.id);
+    function dqVisibles() {
+        const q = normq(document.getElementById("dq-buscar").value);
+        return dq.asistentes.filter(a => !q || normq(`${a.miembro.nombre} ${a.miembro.apellido} ${a.miembro.identificacion} ${a.miembro.tipo_miembro}`).includes(q));
+    }
+    function dqConteo() {
+        const presentes = dq.asistentes.filter(esPresente).length;
+        const ok = presentes >= dq.requeridos;
+        document.getElementById("dq-conteo").replaceChildren("Presentes: ",
+            crear("b", {className: ok ? "ok" : "no", textContent: `${presentes} de ${dq.total}`}),
+            ` · mínimo ${dq.requeridos} (${ok ? "hay quórum" : "no hay quórum"})`);
+        contadoresGrupo.forEach(({span, lista}) => span.textContent = `${lista.filter(esPresente).length} de ${lista.length}`);
+        const visibles = dqVisibles();
+        const n = visibles.filter(esPresente).length;
+        const todos = document.getElementById("dq-todos");
+        todos.disabled = visibles.length === 0;
+        todos.checked = visibles.length > 0 && n === visibles.length;
+        todos.indeterminate = n > 0 && n < visibles.length;
+    }
+    function dqRender() {
+        const items = [];
+        contadoresGrupo = [];
+        agrupar(dqVisibles()).forEach(([tipo, lista]) => {
+            const contador = crear("span");
+            contadoresGrupo.push({span: contador, lista});
+            items.push(crear("li", {className: "dq-grupo"}, crear("span", {textContent: tipo}), contador));
+            lista.forEach(a => {
+                const chk = crear("input", {type: "checkbox", checked: esPresente(a)});
+                chk.addEventListener("change", () => {
+                    chk.checked ? marcados.add(a.id) : marcados.delete(a.id); dqConteo();
+                });
+                const persona = crear("div", {className: "dq-persona"},
+                    crear("div", {}, `${a.miembro.apellido}, ${a.miembro.nombre}`,
+                        a.asociado ? crear("span", {className: "dq-etiqueta", textContent: `Asociado ${a.desde}`}) : null),
+                    crear("div", {className: "dq-sub", textContent: `${a.miembro.identificacion} · ${a.tipo}`}));
+                items.push(crear("li", {}, crear("label", {}, chk, persona)));
+            });
+        });
+        if (!items.length) {
+            const li = crear("li", {className: "dq-sub",
+                textContent: dq.asistentes.length ? "Ningún asistente coincide." : "No hay asistentes con estado Activo."});
+            li.style.padding = "16px 18px"; items.push(li);
+        }
+        document.getElementById("dq-lista").replaceChildren(...items);
+        dqConteo();
+    }
+
+    document.getElementById("verificar-quorum").addEventListener("click", async function () {
+        const datos = await cargarQuorum();
+        if (!datos) return;
+        dq = datos;
+        // Aparecen marcados solo los asistentes ya asociados a esta sesión
+        marcados.clear();
+        dq.asistentes.filter(a => a.asociado).forEach(a => marcados.add(a.id));
+        document.getElementById("dq-buscar").value = "";
+        document.getElementById("dq-sesion").textContent =
+            `${dq.sesion} · ${dq.total} asistentes activos · se requiere más del ${dq.porcentaje}%`;
+        document.getElementById("dq-leyenda").textContent = dq.asociados
+            ? `${dq.asociados} asistente${dq.asociados === 1 ? " ya está asociado" : "s ya están asociados"} a la sesión (marcados). Marque a quienes se incorporan o desmarque para retirar.`
+            : "Marque a los asistentes presentes en la sesión.";
+        dqRender();
+        dlg.showModal();
+    });
+    document.getElementById("dq-buscar").addEventListener("input", dqRender);
+    document.getElementById("dq-todos").addEventListener("change", e => {
+        dqVisibles().forEach(a => e.target.checked ? marcados.add(a.id) : marcados.delete(a.id));
+        dqRender();
+    });
+    document.getElementById("dq-cancelar").addEventListener("click", () => dlg.close());
+    document.getElementById("dq-guardar").addEventListener("click", async function () {
+        const ids = dq.asistentes.filter(esPresente).map(a => a.id);
+        const retirados = dq.asistentes.filter(a => a.asociado && !marcados.has(a.id)).length;
+        if (retirados && !confirm(`Se retirarán ${retirados} asistente${retirados === 1 ? "" : "s"} de la sesión. ¿Continuar?`)) return;
+        this.disabled = true;
+        try {
+            const r = await fetch(URL_QUORUM, {
+                method: "POST",
+                headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF},
+                body: JSON.stringify({asistentes: ids})
+            });
+            const j = await r.json();
+            if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo guardar");
+            alert(j.message);
+            location.reload();
+        } catch (e) { alert(e.message); this.disabled = false; }
+    });
+
+    // ---------- Ver quórum ----------
+    const dlgVer = document.getElementById("dialogo-ver-quorum");
+    document.getElementById("ver-quorum").addEventListener("click", async function () {
+        const datos = await cargarQuorum();
+        if (!datos) return;
+        const asociados = datos.asistentes.filter(a => a.asociado);
+        document.getElementById("vq-sesion").textContent = `${datos.sesion} · ${datos.total} asistentes activos en la asamblea`;
+        const u = datos.ultima;
+        document.getElementById("vq-estado").replaceChildren(u
+            ? crear("span", {className: "quorum-estado " + (u.aprobado ? "quorum-ok" : "quorum-no"),
+                textContent: `${u.aprobado ? "✓ Hay quórum" : "✗ No hay quórum"} · última verificación ${u.fecha}`})
+            : crear("span", {className: "quorum-estado quorum-pendiente", textContent: "Pendiente de verificación"}));
+        const filas = [];
+        agrupar(asociados).forEach(([tipo, lista]) => {
+            filas.push(crear("div", {className: "dq-grupo"},
+                crear("span", {textContent: tipo}), crear("span", {textContent: String(lista.length)})));
+            lista.forEach(a => filas.push(crear("div", {className: "vq-fila"},
+                crear("div", {}, `${a.miembro.apellido}, ${a.miembro.nombre}`,
+                    crear("div", {className: "dq-sub", textContent: `${a.miembro.identificacion} · ${a.tipo}`})),
+                crear("div", {className: "dq-sub", textContent: `desde ${a.desde}`}))));
+        });
+        if (!filas.length) {
+            const d = crear("div", {className: "dq-sub", textContent: "Aún no hay asistentes asociados a esta sesión."});
+            d.style.padding = "16px 18px"; filas.push(d);
+        }
+        document.getElementById("vq-lista").replaceChildren(...filas);
+        document.getElementById("vq-conteo").textContent =
+            `${asociados.length} asociado${asociados.length === 1 ? "" : "s"} de ${datos.total} · mínimo ${datos.requeridos}`;
+        dlgVer.showModal();
+    });
+    document.getElementById("vq-cerrar").addEventListener("click", () => dlgVer.close());
+    }
+
+    // ---- Votación de mociones ----
+    const dlgVot = document.getElementById("dialogo-votacion");
+    let votacion = JSON.parse(document.getElementById("datos-votacion").textContent);
+    if (dlgVot && votacion) {
+        const URL_ESTADO = "{% url 'votacion_estado' %}";
+        const URL_MODALIDAD = "{% url 'votacion_modalidad' %}";
+        const URL_REGISTRAR = "{% url 'votacion_registrar' %}";
+        const URL_REINICIAR = "{% url 'votacion_reiniciar' %}";
+        const crearV = (tag, props = {}, ...hijos) => {
+            const n = Object.assign(document.createElement(tag), props);
+            hijos.flat().forEach(h => h != null && h !== false && n.append(h));
+            return n;
+        };
+        async function postJSON(url, cuerpo) {
+            const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF},
+                                        body: JSON.stringify(cuerpo || {})});
+            const j = await r.json().catch(() => ({message: "Error del servidor (" + r.status + ")"}));
+            if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo completar la acción");
+            return j;
+        }
+
+        // Resultado sugerido según la regla de votación del tipo de moción (mismo cálculo que el servidor)
+        function sugerir(regla, f, c, b, presentes) {
+            const validos = f + c;
+            switch (regla.votacion) {
+                case "MS": return [f > c, `Mayoría sencilla: se aprueba si los votos a favor superan a los votos en contra (${f} frente a ${c}; los votos en blanco no cuentan).`];
+                case "DT": { const m = Math.ceil(2 * validos / 3); return [validos > 0 && f >= m, `Dos terceras partes: se requieren al menos ${m} votos a favor de ${validos} válidos.`]; }
+                case "MP": { const m = Math.floor(presentes / 2) + 1; return [f >= m, `Mayoría de los presentes: se requieren al menos ${m} votos a favor (${presentes} presentes).`]; }
+                case "DP": { const m = Math.ceil(2 * presentes / 3); return [f >= m, `Dos terceras partes de los presentes: se requieren al menos ${m} votos a favor (${presentes} presentes).`]; }
+                default: return [null, "Esta moción no se vota: registre la decisión."];
+            }
+        }
+
+        // Controles comunes: aprobada / no aprobada + nota (se conservan entre actualizaciones)
+        let decision = null, decisionTocada = false, nota = "";
+        function controlesDecision(sugerida) {
+            if (!decisionTocada) decision = sugerida;
+            const opcion = (valor, texto) => {
+                const r = crearV("input", {type: "radio", name: "dv-aprobada", checked: decision === valor});
+                r.addEventListener("change", () => { decision = valor; decisionTocada = true; });
+                return crearV("label", {style: "margin-right:18px"}, r, " ", texto);
+            };
+            const txt = crearV("textarea", {rows: 2, value: nota, style: "width:100%"});
+            txt.addEventListener("input", () => nota = txt.value);
+            return crearV("div", {},
+                crearV("div", {style: "margin:10px 0 6px"}, crearV("b", {textContent: "Resultado: "}),
+                       opcion(true, "Aprobada"), opcion(false, "No aprobada")),
+                crearV("label", {textContent: "Nota (descripción de la votación)"}), txt);
+        }
+
+        // ----- Registro manual -----
+        const manual = {a_favor: 0, en_contra: 0, en_blanco: 0};
+        let unanimidad = false;   // aprobada por unanimidad: sin conteo de votos
+        function vistaManual(v) {
+            const sug = crearV("div", {className: "dv-sugerencia"});
+            const total = crearV("p", {className: "dv-sub"});
+            const actualizar = () => {
+                const suma = manual.a_favor + manual.en_contra + manual.en_blanco;
+                const excede = suma > v.presentes;
+                total.replaceChildren(`Total de votos: ${suma} de máximo ${v.presentes} asistentes habilitados en la sesión.`,
+                    excede ? crearV("span", {className: "dv-exceso", textContent: " Supera la cantidad de asistentes habilitados."}) : "");
+                document.getElementById("dv-registrar").disabled = excede && !unanimidad;
+                const [ok, texto] = sugerir(v.regla, manual.a_favor, manual.en_contra, manual.en_blanco, v.presentes);
+                sug.textContent = (ok === null ? "" : `Según la regla resultaría: ${ok ? "APROBADA" : "NO APROBADA"}. `) + texto;
+                if (!decisionTocada) {
+                    decision = ok;
+                    document.querySelectorAll("input[name=dv-aprobada]").forEach((r, i) => r.checked = decision === (i === 0));
+                }
+            };
+            const caja = (clave, etiqueta, clase) => {
+                const inp = crearV("input", {type: "number", min: 0, value: manual[clave]});
+                inp.addEventListener("input", () => { manual[clave] = Math.max(0, parseInt(inp.value || "0", 10) || 0); actualizar(); });
+                return crearV("div", {className: "dv-caja " + clase}, crearV("div", {className: "dv-sub", textContent: etiqueta}), inp);
+            };
+            const decisionYNota = controlesDecision(null);
+            const radios = decisionYNota.firstChild;        // "Resultado: Aprobada / No aprobada"
+            const detalle = crearV("div", {},
+                crearV("p", {className: "dv-sub", textContent: v.regla.se_vota
+                    ? "Digite el resultado de la votación realizada en la asamblea."
+                    : "Esta moción no se somete a votación: registre la decisión (los votos son opcionales)."}),
+                crearV("div", {className: "dv-conteos"},
+                    caja("a_favor", "Votos a favor", "favor"), caja("en_contra", "Votos en contra", "contra"),
+                    caja("en_blanco", "Votos en blanco", "blanco")),
+                total, sug);
+            const avisoUnanimidad = crearV("div", {className: "dv-unanimidad",
+                textContent: "✓ Se registrará como APROBADA POR UNANIMIDAD, sin conteo de votos."});
+            const chkUnanimidad = crearV("input", {type: "checkbox", checked: unanimidad});
+            const aplicarUnanimidad = () => {
+                detalle.hidden = radios.hidden = unanimidad;
+                avisoUnanimidad.hidden = !unanimidad;
+                if (unanimidad) document.getElementById("dv-registrar").disabled = false; else actualizar();
+            };
+            chkUnanimidad.addEventListener("change", () => { unanimidad = chkUnanimidad.checked; aplicarUnanimidad(); });
+            const cont = crearV("div", {},
+                crearV("label", {className: "dv-opcion-unanimidad"}, chkUnanimidad, " Aprobada por unanimidad"),
+                avisoUnanimidad, detalle, decisionYNota);
+            setTimeout(aplicarUnanimidad);
+            return cont;
+        }
+
+        // ----- Registro mediante sistema de votación (tiempo real) -----
+        function vistaSistema(v) {
+            const t = v.totales;
+            const filas = v.votos.map(f => crearV("tr", {className: f.voto ? "" : "pendiente"},
+                crearV("td", {textContent: f.asistente}), crearV("td", {textContent: f.tipo_miembro}),
+                crearV("td", {textContent: f.voto ? f.opcion_display : "Pendiente", className: "dv-op-" + (f.opcion || "pendiente")}),
+                crearV("td", {textContent: f.hora})));
+            return crearV("div", {},
+                crearV("p", {}, crearV("span", {className: "dv-vivo"}),
+                       `En vivo · votaron ${v.votaron} de ${v.presentes} asistentes presentes`),
+                crearV("div", {className: "dv-conteos"},
+                    crearV("div", {className: "dv-caja favor"}, crearV("div", {className: "dv-sub", textContent: "A favor"}), crearV("b", {textContent: t.a_favor})),
+                    crearV("div", {className: "dv-caja contra"}, crearV("div", {className: "dv-sub", textContent: "En contra"}), crearV("b", {textContent: t.en_contra})),
+                    crearV("div", {className: "dv-caja blanco"}, crearV("div", {className: "dv-sub", textContent: "En blanco"}), crearV("b", {textContent: t.en_blanco}))),
+                crearV("div", {className: "dv-sugerencia",
+                    textContent: (v.sugerida === null ? "" : `Según la regla resultaría: ${v.sugerida ? "APROBADA" : "NO APROBADA"}. `) + v.explicacion}),
+                crearV("table", {className: "dv-tabla"},
+                    crearV("thead", {}, crearV("tr", {}, ...["Asistente", "Tipo", "Voto", "Hora"].map(h => crearV("th", {textContent: h})))),
+                    crearV("tbody", {}, filas.length ? filas : crearV("tr", {}, crearV("td", {colSpan: 4, textContent: "No hay asistentes presentes."})))),
+                controlesDecision(v.sugerida));
+        }
+
+        let sondeo = null;
+        function pintar(v) {
+            document.getElementById("dv-titulo").textContent = `Votación: ${v.mocion.titulo} · Intento ${v.intento}`;
+            const etq = document.getElementById("vt-intento");
+            if (etq) etq.textContent = `· Intento ${v.intento}`;
+            const c = v.mocion.caracteristicas;
+            document.getElementById("dv-sub").textContent =
+                `${v.mocion.tipo} · ${c.votacion}${c.detalle_votacion ? " (" + c.detalle_votacion + ")" : ""} · ${v.sesion} · ${v.modalidad_display}`;
+            document.getElementById("dv-cuerpo").replaceChildren(v.modalidad === "S" ? vistaSistema(v) : vistaManual(v));
+            document.getElementById("dv-registrar").disabled = false;
+        }
+        async function refrescar() {
+            try {
+                const r = await fetch(URL_ESTADO, {headers: {"Accept": "application/json"}});
+                const j = await r.json();
+                if (!j.proceso) { clearInterval(sondeo); dlgVot.close(); location.reload(); return; }
+                votacion = j.proceso;
+                if (votacion.modalidad === "S") pintar(votacion);
+            } catch (_) { /* reintenta en el siguiente ciclo */ }
+        }
+
+        document.getElementById("ir-votacion").addEventListener("click", () => {
+            reiniciarEstadoLocal();
+            pintar(votacion);
+            dlgVot.showModal();
+            if (votacion.modalidad === "S") { refrescar(); sondeo = setInterval(refrescar, 2000); }
+        });
+        dlgVot.addEventListener("close", () => clearInterval(sondeo));
+        document.getElementById("dv-cerrar").addEventListener("click", () => dlgVot.close());
+
+        document.getElementById("dv-registrar").addEventListener("click", async function () {
+            if (votacion.modalidad !== "S" && unanimidad) {
+                if (!confirm(`¿Cerrar definitivamente la votación de ${votacion.asunto === "informe" ? "este informe" : "esta moción"} como APROBADA POR UNANIMIDAD? Ya no se podrá repetir.`)) return;
+                this.disabled = true;
+                try { const j = await postJSON(URL_REGISTRAR, {unanimidad: true, nota}); alert(j.message); location.reload(); }
+                catch (e) { alert(e.message); this.disabled = false; }
+                return;
+            }
+            if (decision === null) { alert("Indique si es aprobada o no aprobada."); return; }
+            const cuerpo = Object.assign({aprobada: decision, nota}, votacion.modalidad === "S" ? {} : manual);
+            const t = votacion.modalidad === "S" ? votacion.totales : manual;
+            if (!confirm(`¿Cerrar definitivamente la votación de ${votacion.asunto === "informe" ? "este informe" : "esta moción"} como ${decision ? "APROBADA" : "NO APROBADA"} ` +
+                         `(${t.a_favor} a favor, ${t.en_contra} en contra, ${t.en_blanco} en blanco)? Ya no se podrá repetir.`)) return;
+            this.disabled = true;
+            try { const j = await postJSON(URL_REGISTRAR, cuerpo); alert(j.message); location.reload(); }
+            catch (e) { alert(e.message); this.disabled = false; }
+        });
+
+        function reiniciarEstadoLocal() {
+            decision = null; decisionTocada = false; nota = ""; unanimidad = false;
+            Object.assign(manual, {a_favor: 0, en_contra: 0, en_blanco: 0});
+        }
+        document.querySelectorAll(".reiniciar-votacion").forEach(b => b.addEventListener("click", async function () {
+            const n = votacion.votaron || 0;
+            const votos = votacion.modalidad !== "S" ? ""
+                : (n === 0 ? " Aún no hay votos registrados." : n === 1 ? " Se descartará el voto registrado" : ` Se descartarán los ${n} votos registrados`)
+                  + (n ? " y los asistentes podrán votar de nuevo." : "");
+            if (!confirm(`¿Reiniciar la votación de "${votacion.mocion.titulo}"?${votos} Se abrirá el intento ${votacion.intento + 1}.`)) return;
+            this.disabled = true;
+            try {
+                const j = await postJSON(URL_REINICIAR);
+                votacion = j.proceso; reiniciarEstadoLocal();
+                if (dlgVot.open) pintar(votacion);
+                document.getElementById("vt-intento").textContent = `· Intento ${votacion.intento}`;
+                alert(j.message);
+            } catch (e) { alert(e.message); }
+            this.disabled = false;
+        }));
+
+        document.querySelectorAll("input[name=modalidad-votacion]").forEach(r => r.addEventListener("change", async () => {
+            try { const j = await postJSON(URL_MODALIDAD, {modalidad: r.value}); votacion = j.proceso; }
+            catch (e) { alert(e.message); location.reload(); }
+        }));
+    }
+
+    // ---- Iniciar sesión seleccionada
+    const btnIniciar = document.getElementById("iniciar-sesion");
+    if (btnIniciar) {
+        btnIniciar.addEventListener("click", function () {
+            const sel = document.getElementById("sesion-a-iniciar");
+            if (!sel.value) { alert("No hay sesiones programadas para iniciar."); return; }
+            if (confirm("¿Iniciar " + sel.options[sel.selectedIndex].text.trim() + "?")) enviar(sel.value);
+        });
+    }
+
+    // ---- Pausar / reanudar / cerrar
+    document.querySelectorAll(".accion-sesion").forEach(btn => {
+        btn.addEventListener("click", function () {
+            if (!confirm(this.dataset.confirmar)) return;
+            let datos = {};
+            if (this.dataset.pedirMotivo) {
+                const motivo = prompt("Motivo de la pausa (opcional):", "");
+                if (motivo === null) return;  // canceló
+                datos.motivo = motivo;
+            }
+            this.disabled = true;
+            enviar(this.dataset.url, datos);
+        });
+    });
+
+    // ---- Cambiar actividad
     document.querySelectorAll(".sesion-btn").forEach(button => {
         button.addEventListener("click", function () {
-            let sesionId = this.dataset.id;
-            if (confirm("¿Deseas cambiar la sesión activa?")) {
-                fetch("{% url 'cambiar_sesion' %}", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/x-www-form-urlencoded",
-                        "X-CSRFToken": "{{ csrf_token }}"
-                    },
-                    body: new URLSearchParams({ 'sesion_id': sesionId })
-                }).then(response => location.reload());
-            }
+            if (confirm("¿Deseas cambiar la actividad en curso?"))
+                enviar("{% url 'cambiar_sesion' %}", {sesion_id: this.dataset.id});
         });
     });
 
-    // Cambiar estado de votación
-    document.getElementById("habilitar-votacion").addEventListener("click", function () {
-        let estadoActual = this.innerText.trim();
-        let nuevoEstado = (estadoActual === "ON") ? "OFF" : "ON";
-        if (confirm("¿Deseas cambiar el estado de votación?")) {
-            fetch("{% url 'cambiar_estado_votacion' %}", {
-                method: "POST",
-                headers: {
-                    "X-CSRFToken": "{{ csrf_token }}"
-                }
-            }).then(response => location.reload());
-        }
-    });
-
-    // Cambiar estado de asamblea
-    document.querySelectorAll(".estado-btn").forEach(button => {
-        button.addEventListener("click", function () {
-            let estadoId = this.dataset.id;
-            if (confirm("¿Deseas cambiar el estado de la asamblea?")) {
-                fetch("{% url 'cambiar_estado_asamblea' %}", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/x-www-form-urlencoded",
-                        "X-CSRFToken": "{{ csrf_token }}"
-                    },
-                    body: new URLSearchParams({ 'estado_id': estadoId })
-                }).then(response => location.reload());
-            }
+    // ---- Habilitar / deshabilitar votación
+    const btnVot = document.getElementById("habilitar-votacion");
+    if (btnVot) {
+        btnVot.addEventListener("click", function () {
+            const pregunta = this.dataset.habilitada
+                ? "¿Deshabilitar la votación? Si hay una votación abierta (moción, informe o postulación), se cancelará sin registrar resultado."
+                : "¿Habilitar la votación?";
+            if (confirm(pregunta)) enviar("{% url 'cambiar_estado_votacion' %}");
         });
-    });
+    }
+
+    // ---- Cerrar la asamblea (con confirmación)
+    const dlgCierre = document.getElementById("dialogo-cerrar-asamblea");
+    if (dlgCierre) {
+        const chk = document.getElementById("ca-confirmo"), btn = document.getElementById("ca-cerrar");
+        document.getElementById("cerrar-asamblea").addEventListener("click", () => { chk.checked = false; btn.disabled = true; dlgCierre.showModal(); });
+        document.getElementById("ca-cancelar").addEventListener("click", () => dlgCierre.close());
+        chk.addEventListener("change", () => btn.disabled = !chk.checked);
+        btn.addEventListener("click", function () {
+            if (!confirm("¿Está seguro? La asamblea quedará cerrada y no se podrá volver a abrir desde el tablero.")) return;
+            this.disabled = true;
+            enviar("{% url 'cerrar_asamblea' %}", {asamblea: this.dataset.asamblea});
+        });
+    }
 });
 </script>
 {% endblock content %}

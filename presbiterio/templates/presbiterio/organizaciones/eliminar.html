@@ -1,0 +1,45 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/organizaciones/_estilos.html' %}
+<div class="as" style="max-width:720px">
+  {% url 'organizacion' org.pk as v %}{% include 'presbiterio/organizaciones/_barra.html' with volver_url=v volver_texto=org.nombre %}
+  <div class="as-cab"><div><h1>Eliminar organización</h1>
+    <div class="sub"><span class="og-tipo {{ org.tipo }}">{{ org.get_tipo_display }}</span> · {{ org.nombre }} · <span class="og-codigo">{{ org.codigo }}</span></div></div></div>
+
+  {% if not puede %}
+    <div class="as-card">
+      <div class="as-alerta">No se puede eliminar: tiene información asociada que se borraría en cascada.</div>
+      <ul>
+        {% if uso.dependencias %}<li>{{ uso.dependencias }} organización{{ uso.dependencias|pluralize:"es" }} dependiente{{ uso.dependencias|pluralize }}</li>{% endif %}
+        {% if uso.asambleas %}<li>{{ uso.asambleas }} asamblea{{ uso.asambleas|pluralize }}</li>{% endif %}
+        {% if uso.miembros %}<li>{{ uso.miembros }} miembro{{ uso.miembros|pluralize }}</li>{% endif %}
+        {% if uso.organos %}<li>{{ uso.organos }} órgano{{ uso.organos|pluralize }}</li>{% endif %}
+        {% if uso.iglesias %}<li>{{ uso.iglesias }} iglesia{{ uso.iglesias|pluralize }}</li>{% endif %}
+        {% if uso.usuarios %}<li>{{ uso.usuarios }} usuario{{ uso.usuarios|pluralize }}</li>{% endif %}
+      </ul>
+      <p>Si ya no se usa, desactívela: conserva su historial y deja de estar disponible.</p>
+      <div class="as-pie">
+        <a class="as-btn claro" href="{% url 'organizacion' org.pk %}">Volver</a>
+        {% if org.activo %}<form method="POST" action="{% url 'organizacion_activar' org.id %}">{% csrf_token %}<button class="as-btn primario" type="submit">Desactivar</button></form>{% endif %}
+      </div>
+    </div>
+  {% else %}
+    <form method="POST" class="as-card as-form">
+      {% csrf_token %}
+      <p>Esta acción no se puede deshacer. La organización no tiene información asociada.</p>
+      {% if carpetas.faltan < carpetas.carpetas|length %}
+        <label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0">
+          <input type="checkbox" name="carpetas" value="1" style="width:18px; height:18px; margin-top:2px">
+          <span>Eliminar también sus carpetas: <b>media/presbiterios/{{ org.codigo }}</b> (con lo que contenga: logos, banner, reportes)
+            y la plantilla <b>base/templates/plantillas/presbiterio_{{ org.codigo }}</b>.</span></label>
+      {% endif %}
+      <div class="as-campo"><label for="confirmar">Para confirmar, escriba el código <span class="og-codigo">{{ org.codigo }}</span></label>
+        <input id="confirmar" name="confirmar" autocomplete="off" required></div>
+      <div class="as-pie">
+        <a class="as-btn claro" href="{% url 'organizacion' org.pk %}">Cancelar</a>
+        <button class="as-btn peligro" type="submit">Eliminar definitivamente</button>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock content %}

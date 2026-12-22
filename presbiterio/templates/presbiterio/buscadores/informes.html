@@ -1,0 +1,48 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1100px">
+  {% include 'presbiterio/buscadores/_base.html' %}
+  <form method="get" class="bus-filtros" id="bus-informes">
+    <div class="bus-por">
+      <label><input type="radio" name="por" value="organo" {% if por == 'organo' %}checked{% endif %}> Por órgano</label>
+      <label><input type="radio" name="por" value="moderador" {% if por == 'moderador' %}checked{% endif %}> Por moderador</label>
+    </div>
+    <label class="texto" data-por="organo">Órgano<select name="organo"><option value="">Todos los órganos</option>
+      {% for o in organos %}<option value="{{ o.id }}" {% if f.organo == o.id|stringformat:"s" %}selected{% endif %}>{{ o.descripcion }}</option>{% endfor %}</select></label>
+    <label class="texto" data-por="moderador">Nombre del moderador<input type="search" name="moderador" value="{{ f.moderador }}" placeholder="Nombre o apellido"></label>
+    {% include 'presbiterio/buscadores/_filtros_asamblea.html' %}
+    <button class="boton" type="submit">Buscar</button>{% if busco %} <a class="limpiar" href="{% url 'buscar_informes' %}?por={{ por }}">Limpiar</a>{% endif %}
+  </form>
+  <p class="bus-total">{{ pagina.paginator.count }} informe{{ pagina.paginator.count|pluralize }} {% if por == 'moderador' %}de moderadores{% else %}de órganos{% endif %}</p>
+  {% for i in pagina %}
+    <article class="bus-item">
+      <h3>{{ i.nombre }}</h3>
+      <div class="bus-meta">
+        {% with a=i.asamblea %}{% include 'presbiterio/buscadores/_asamblea_meta.html' %}{% endwith %}
+        {% if i.votada %}<span class="chip {% if i.aprobada %}ok{% else %}aviso{% endif %}">{% if i.aprobada %}Aprobado{% else %}No aprobado{% endif %}</span>{% endif %}
+      </div>
+      {% if i.resultado %}<p class="bus-texto nota">{{ i.resultado|truncatechars:200 }}</p>{% endif %}
+      <div class="bus-archivos">
+        {% for ar in i.archivos.all %}{% include 'presbiterio/buscadores/_archivo.html' with ruta_archivo='buscar_archivo_informe' %}
+        {% empty %}<p class="nota">Este informe no tiene archivos.</p>{% endfor %}
+      </div>
+    </article>
+  {% empty %}{% if por == 'moderador' %}{% include 'presbiterio/buscadores/_vacio.html' with texto_vacio="Todavía no hay informes presentados por moderadores." %}{% else %}{% include 'presbiterio/buscadores/_vacio.html' with texto_vacio="Todavía no hay informes presentados por órganos." %}{% endif %}{% endfor %}
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+<script>
+(function () {
+  const form = document.getElementById("bus-informes");
+  function mostrar() {
+    const por = form.querySelector("input[name=por]:checked").value;
+    form.querySelectorAll("[data-por]").forEach(function (el) {
+      const ver = el.dataset.por === por;
+      el.hidden = !ver;
+      el.querySelectorAll("input,select").forEach(function (c) { c.disabled = !ver; });
+    });
+  }
+  form.querySelectorAll("input[name=por]").forEach(function (r) { r.addEventListener("change", mostrar); });
+  mostrar();
+})();
+</script>
+{% endblock content %}

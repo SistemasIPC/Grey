@@ -1,33 +1,52 @@
-{% extends 'presbiterio/principal.html' %}
+{% extends 'presbiterio/publico/_base.html' %}
 
-{% block content %}
-<div class="barra-superior">
-    <h1>Registrarse</h1>
-</div>
+{% block titulo %}Crear cuenta{% if org %} · {{ org.nombre }}{% endif %}{% endblock %}
+{% block contenido %}
+<style>
+  .pb-main { max-width:460px; }
+  .pb-banner { min-height:170px; align-items:center; }
+  .pb-banner > div { text-align:center; }
+  .rg-clave { position:relative; }
+  .rg-clave input { padding-right:76px !important; }
+  .rg-ver { position:absolute; right:6px; top:28px; border:0; background:transparent; color:#1d4ed8; font:inherit; font-size:12px;
+            font-weight:600; cursor:pointer; padding:6px 8px; border-radius:6px; }
+  .rg-ver:hover { background:#eef3ff; }
+  .rg-pie { text-align:center; margin:16px 0 0; font-size:14px; color:#66707c; }
+  .rg-pie a { color:#1d4ed8; font-weight:600; }
+  .rg-org { display:flex; gap:10px; align-items:center; background:#eef3ff; color:#1e3a8a; border-radius:12px; padding:10px 12px; font-size:14px; margin-bottom:14px; }
+</style>
+<form method="POST" class="pb-card as-form" novalidate>
+  {% csrf_token %}
+  <h2>Crear cuenta</h2>
+  <p class="pb-sub">Complete sus datos para crear su usuario de acceso.</p>
+  {% if org %}<div class="rg-org">🏛️ <span>Su cuenta quedará asociada a <b>{{ org.nombre }}</b>.</span></div>{% endif %}
+  {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
 
-<div class="cuerpo-tarjeta">
-    <form method="POST">
-    {% csrf_token %}
+  <fieldset><legend>Sus datos</legend>
+    <div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.first_name %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.last_name %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.email clase="ancho" %}
+    </div></fieldset>
 
-    <label>{{form.first_name.label}}</label>
-        {{form.first_name}}
+  <fieldset><legend>Acceso al sistema</legend>
+    <div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.username clase="ancho" %}
+      <div class="rg-clave">{% include 'presbiterio/miembro/_campo.html' with campo=form.password1 %}
+        <button class="rg-ver" type="button" data-campo="{{ form.password1.id_for_label }}">Mostrar</button></div>
+      <div class="rg-clave">{% include 'presbiterio/miembro/_campo.html' with campo=form.password2 %}
+        <button class="rg-ver" type="button" data-campo="{{ form.password2.id_for_label }}">Mostrar</button></div>
+    </div></fieldset>
 
-    <label>{{form.last_name.label}}</label>
-        {{form.last_name}}
-    <label>{{form.email.label}}</label>
-        {{form.email}}
-
-    <label>{{form.username.label}}</label>
-        {{form.username}}
-
-    <label>{{form.password1.label}}</label>
-        {{form.password1}}
-
-    <label>{{form.password2.label}}</label>
-        {{form.password2}}
-    <input style="margin-top: 10px" class='boton' type="submit" value="Registrar">
+  <div class="as-pie"><button class="as-btn primario" type="submit" style="width:100%; justify-content:center">Crear cuenta</button></div>
+  <p class="rg-pie">¿Ya tiene una cuenta? <a href="{% url 'login_presbiterio' %}">Ingrese aquí</a></p>
 </form>
-    <p>¿Ya tienes una cuenta? <a href="{% url 'login_presbiterio' %}">Ingresa</a></p>
-</div>
-
-{% endblock content %}
+<script>
+  document.querySelectorAll(".rg-ver").forEach(b => b.addEventListener("click", () => {
+    const i = document.getElementById(b.dataset.campo);
+    const ver = i.type === "password";
+    i.type = ver ? "text" : "password";
+    b.textContent = ver ? "Ocultar" : "Mostrar";
+  }));
+</script>
+{% endblock %}

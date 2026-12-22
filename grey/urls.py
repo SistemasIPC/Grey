@@ -100,6 +100,8 @@ urlpatterns = [
 
 from .views import media_debug
 
+
+
 urlpatterns += [
     re_path(
         r'^media/(?P<path>.*)$',

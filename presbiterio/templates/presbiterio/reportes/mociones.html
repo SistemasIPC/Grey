@@ -1,0 +1,38 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1150px">
+  <div class="barra-superior"><a href="{% url 'reportes_historial' %}">&#x1F860; Reportes de historial</a></div>
+  <h1>Reporte de mociones</h1>
+  {% include 'presbiterio/reportes/_base.html' %}
+  <form method="get" class="rep-filtros">
+    <label>N.º de asamblea<input type="number" name="numero" min="1" value="{{ f.numero }}"></label>
+    <label class="texto">Título o descripción<input type="search" name="q" value="{{ f.q }}"></label>
+    <label>Clase de moción<select name="clase"><option value="">Todas</option>
+      {% for c in clases %}<option value="{{ c.id }}" {% if f.clase == c.id|stringformat:"s" %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Resultado<select name="resultado"><option value="">Todos</option>
+      {% for v, n in resultados %}<option value="{{ v }}" {% if f.resultado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <input class="boton" type="submit" value="Buscar"> <a href="{% url 'reporte_mociones' %}">Limpiar</a>
+  </form>
+  <p class="rep-total">{{ pagina.paginator.count }} moci{{ pagina.paginator.count|pluralize:"ón,ones" }}</p>
+  <section>
+    <table>
+      <thead><tr><th>Asamblea</th><th>Moción</th><th>Tipo · clase</th><th>Presentada por</th><th>Resultado</th></tr></thead>
+      <tbody>
+      {% for m in pagina %}
+        <tr>
+          <td>N.º {{ m.id_asamblea.numero }}<br><span class="nota">{{ m.id_asamblea.titulo }} · {{ m.id_asamblea.fecha_inicio|date:"d/m/Y" }}</span></td>
+          <td><b>{{ m.titulo }}</b>{% if m.mocion_padre %} <span class="nota">(derivada de «{{ m.mocion_padre.titulo }}»)</span>{% endif %}
+            {% if m.mocion %}<br><span class="nota">{{ m.mocion|truncatechars:160 }}</span>{% endif %}</td>
+          <td>{{ m.id_tipo|default:"—" }}{% if m.id_tipo.clase %}<br><span class="nota">{{ m.id_tipo.clase }}</span>{% endif %}</td>
+          <td>{% if m.id_organo_presenta %}{{ m.id_organo_presenta }}{% elif m.id_asistente_presenta %}{{ m.id_asistente_presenta.id_miembro.nombre_completo }}{% else %}—{% endif %}</td>
+          <td>{% if m.votada %}<span class="chip {% if m.id_estado.descripcion == 'Aprobada' %}ok{% else %}aviso{% endif %}">{{ m.id_estado }}</span>
+                {% if m.resultado %}<br><span class="nota">{{ m.resultado }}</span>{% endif %}
+              {% else %}<span class="chip">{{ m.id_estado|default:"Sin votar" }}</span>{% endif %}</td>
+        </tr>
+      {% empty %}<tr><td colspan="5" class="nota">No hay mociones con esos criterios.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% include 'presbiterio/reportes/_paginacion.html' %}
+  </section>
+</div>
+{% endblock content %}

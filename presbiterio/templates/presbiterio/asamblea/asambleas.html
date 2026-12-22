@@ -1,0 +1,46 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+<div class="act" style="max-width:1150px">
+  <div class="barra-superior"><a href="{% url 'reportes_historial' %}">&#x1F860; Reportes de historial</a></div>
+  <h1>Reporte de asambleas</h1>
+  {% include 'presbiterio/reportes/_base.html' %}
+  <form method="get" class="rep-filtros">
+    <label>Desde<input type="date" name="desde" value="{{ f.desde }}"></label>
+    <label>Hasta<input type="date" name="hasta" value="{{ f.hasta }}"></label>
+    <label>N.º de asamblea<input type="number" name="numero" min="1" value="{{ f.numero }}"></label>
+    <label class="texto">Título o descripción<input type="search" name="q" value="{{ f.q }}"></label>
+    <label>Tipo<select name="tipo"><option value="">Todos</option>
+      {% for t in tipos %}<option value="{{ t.id }}" {% if f.tipo == t.id|stringformat:"s" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Estado<select name="estado"><option value="">Todos</option>
+      {% for e in estados %}<option value="{{ e.id }}" {% if f.estado == e.id|stringformat:"s" %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+    <input class="boton" type="submit" value="Buscar"> <a href="{% url 'reporte_asambleas' %}">Limpiar</a>
+  </form>
+  <p class="rep-total">{{ pagina.paginator.count }} asamblea{{ pagina.paginator.count|pluralize }}</p>
+  <section>
+    <table>
+      <thead><tr><th>N.º</th><th>Asamblea</th><th>Tipo</th><th>Fechas</th><th>Estado</th><th>Asistentes</th><th>Acta y soportes</th><th>Informes</th></tr></thead>
+      <tbody>
+      {% for a in pagina %}
+        <tr>
+          <td><b>{{ a.numero }}</b></td>
+          <td><b>{{ a.titulo }}</b>{% if a.descripcion %}<br><span class="nota">{{ a.descripcion|truncatechars:120 }}</span>{% endif %}
+            <br><span class="nota">{{ a.num_sesiones }} sesi{{ a.num_sesiones|pluralize:"ón,ones" }}</span></td>
+          <td>{{ a.id_tipo|default:"—" }}</td>
+          <td>{{ a.fecha_inicio|date:"d/m/Y" }}{% if a.fecha_fin != a.fecha_inicio %} – {{ a.fecha_fin|date:"d/m/Y" }}{% endif %}</td>
+          <td>{{ a.id_estado }}</td>
+          <td><a href="{% url 'reporte_asamblea_asistentes' a.id %}">Ver {{ a.num_asistentes }} asistente{{ a.num_asistentes|pluralize }}</a></td>
+          <td>{% with docs=a.documentos.all %}{% if docs %}<details><summary>{{ docs|length }} archivo{{ docs|length|pluralize }}</summary>
+              {% for d in docs %}<div>{% if d.tipo == 'A' %}📄 <b>Acta:</b>{% else %}📎{% endif %} <a href="{% url 'documento_asamblea' d.id %}" target="_blank" rel="noopener">{{ d.nombre_original }}</a></div>{% endfor %}
+            </details>{% else %}<span class="nota">Sin acta</span>{% endif %}{% endwith %}</td>
+          <td>{% with infs=a.informes.all %}{% if infs %}<details><summary>{{ infs|length }} informe{{ infs|length|pluralize }}</summary>
+              {% for i in infs %}<div><b>{{ i.nombre }}</b>{% if i.votada %} <span class="chip {% if i.aprobada %}ok{% else %}aviso{% endif %}">{% if i.aprobada %}Aprobado{% else %}No aprobado{% endif %}</span>{% endif %}
+                {% for ar in i.archivos.all %}<div class="nota">📄 <a href="{% url 'informe_archivo' ar.id %}" target="_blank" rel="noopener">{{ ar.nombre_original }}</a></div>{% endfor %}</div>{% endfor %}
+            </details>{% else %}<span class="nota">Sin informes</span>{% endif %}{% endwith %}</td>
+        </tr>
+      {% empty %}<tr><td colspan="7" class="nota">No hay asambleas con esos criterios.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% include 'presbiterio/reportes/_paginacion.html' %}
+  </section>
+</div>
+{% endblock content %}

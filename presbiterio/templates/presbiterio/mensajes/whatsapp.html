@@ -1,0 +1,57 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/mensajes/_estilos.html' %}
+<style>
+  .wa-fila { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--borde); border-radius:12px; padding:10px 14px; margin-bottom:8px; }
+  .wa-fila.E { background:#f3fbf6; border-color:#abe0bf; }
+  .wa-fila .info { flex:1; min-width:0; } .wa-fila .info b { display:block; }
+  .wa-btn { background:#25d366; color:#fff !important; border:0; border-radius:10px; padding:8px 14px; font-weight:700; text-decoration:none; white-space:nowrap; }
+  .wa-btn:hover { background:#1eb257; }
+</style>
+<div class="as" style="max-width:900px">
+  <div class="as-barra"><a href="{% url 'mensaje_detalle' m.id %}">&#x1F860; Detalle del mensaje</a></div>
+  <div class="as-cab"><div><h1>💬 Enviar por WhatsApp</h1><div class="sub">{{ m.destinatarios_descripcion }} · creado el {{ m.creado|date:"d/m/Y H:i" }}</div></div></div>
+  {% if programado %}<div class="as-alerta">Este mensaje está programado para el {{ m.programado_para|date:"d/m/Y H:i" }}: envíe los WhatsApp desde esa hora.</div>{% endif %}
+  <div class="as-card" style="margin-bottom:12px">
+    <p style="margin:0">Pulse <b>Abrir WhatsApp</b>: se abre la conversación con el mensaje ya escrito; envíelo y vuelva aquí. Al abrirlo queda como <i>Abierto</i>;
+      márquelo <b>Enviado</b> cuando lo haya mandado.</p>
+    <div class="mj-resumen" style="margin-top:8px"><span><b id="t-env">{{ t.whatsapp.enviados }}</b> enviados</span>
+      <span><b id="t-pend">{{ t.whatsapp.pendientes|add:t.whatsapp.abiertos }}</b> por enviar</span>
+      {% if t.whatsapp.sin_dato %}<span>{{ t.whatsapp.sin_dato }} sin celular válido</span>{% endif %}
+      <a href="?{% if ver != 'todos' %}ver=todos{% endif %}">{% if ver == 'todos' %}Ocultar los enviados{% else %}Ver también los enviados{% endif %}</a></div>
+  </div>
+  {% csrf_token %}
+  {% for x in filas %}{% with d=x.d %}
+    <div class="wa-fila {{ d.estado_whatsapp }}" data-id="{{ d.id }}">
+      <div class="info"><b>{{ d.nombre_completo }}</b><span class="as-meta">{% if d.celular %}{{ d.celular }} · {% endif %}<span class="estado">{{ d.get_estado_whatsapp_display }}</span></span></div>
+      {% if x.enlace %}
+        <a class="wa-btn" href="{{ x.enlace }}" target="_blank" rel="noopener" data-abrir>Abrir WhatsApp</a>
+        <button type="button" class="as-btn claro" data-enviado {% if d.estado_whatsapp == 'E' %}hidden{% endif %}>✔ Enviado</button>
+        <button type="button" class="as-btn claro" data-deshacer {% if d.estado_whatsapp != 'E' %}hidden{% endif %}>Deshacer</button>
+      {% else %}<span class="mj-estado S">Sin celular válido</span>{% endif %}
+    </div>
+  {% endwith %}{% empty %}<div class="as-card as-vacio">{% if ver == 'todos' %}No hay destinatarios por WhatsApp.{% else %}✔ Todos los WhatsApp están enviados.{% endif %}</div>{% endfor %}
+</div>
+<script>
+(function () {
+  const URL = "{% url 'mensaje_whatsapp_marcar' m.id %}", csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  async function marcar(fila, estado) {
+    const r = await (await fetch(URL, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": csrf},
+                                       body: JSON.stringify({destinatario: fila.dataset.id, estado})})).json();
+    if (r.status !== "ok") return;
+    fila.querySelector(".estado").textContent = r.estado;
+    fila.className = "wa-fila " + r.codigo;
+    fila.querySelector("[data-enviado]").hidden = r.codigo === "E";
+    fila.querySelector("[data-deshacer]").hidden = r.codigo !== "E";
+    document.getElementById("t-env").textContent = r.totales.enviados;
+    document.getElementById("t-pend").textContent = r.totales.pendientes + r.totales.abiertos;
+  }
+  document.addEventListener("click", (ev) => {
+    const fila = ev.target.closest(".wa-fila"); if (!fila) return;
+    if (ev.target.closest("[data-abrir]")) marcar(fila, "abierto");
+    if (ev.target.closest("[data-enviado]")) marcar(fila, "enviado");
+    if (ev.target.closest("[data-deshacer]")) marcar(fila, "pendiente");
+  });
+})();
+</script>
+{% endblock content %}

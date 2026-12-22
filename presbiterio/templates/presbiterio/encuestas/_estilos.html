@@ -1,0 +1,35 @@
+{% include 'presbiterio/eventos/_estilos.html' %}
+<style>
+  .en-opciones { display:flex; gap:8px; flex-wrap:wrap; }
+  .en-opciones ul, .en-opciones > div { display:flex; gap:8px; flex-wrap:wrap; list-style:none; padding:0; margin:0; }
+  .en-opciones label { display:flex; gap:8px; align-items:center; border:1px solid var(--borde); border-radius:12px; padding:9px 13px; cursor:pointer; font-weight:600; background:#fff; font-size:13px; }
+  .en-opciones label:has(input:checked) { border-color:var(--primario); background:#eef3ff; color:var(--primario); }
+  .en-opciones input { margin:0; }
+  .en-preg { border:1px solid var(--borde); border-radius:14px; padding:12px 14px; background:#fff; margin-bottom:10px; }
+  .en-preg .fila { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .en-preg input[type=text], .en-preg select { padding:8px 10px; border:1px solid var(--borde); border-radius:8px; font:inherit; }
+  .en-preg .texto { flex:1; min-width:240px; font-weight:600; }
+  .en-preg .num { width:34px; height:34px; border-radius:50%; background:#eef3ff; color:var(--primario); display:flex; align-items:center; justify-content:center; font-weight:700; flex:0 0 auto; }
+  .en-preg .opc { display:flex; gap:6px; align-items:center; margin:6px 0 0 42px; }
+  .en-preg .opc input { flex:1; }
+  .en-preg .mini { border:0; background:none; cursor:pointer; color:var(--tenue); font-size:16px; padding:4px 6px; }
+  .en-preg .mini:hover { color:var(--peligro); }
+  .en-agregar { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .en-agregar button { border:1px dashed #b9c6dc; background:#f6f9ff; color:var(--primario); border-radius:10px; padding:7px 12px; cursor:pointer; font-weight:600; font-size:13px; }
+  .en-barras { display:grid; gap:8px; margin-top:8px; }
+  .en-barra { display:grid; grid-template-columns:minmax(120px, 34%) 1fr 92px; gap:10px; align-items:center; font-size:13px; }
+  .en-barra .pista { height:22px; background:#eef2f7; border-radius:6px; overflow:hidden; }
+  .en-barra .pista span { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, #2563eb, #60a5fa); min-width:2px; transition:width .6s; }
+  .en-barra.top .pista span { background:linear-gradient(90deg, #15803d, #4ade80); }
+  .en-barra .valor { text-align:right; font-variant-numeric:tabular-nums; color:var(--tenue); }
+  .en-barra .valor b { color:#1f2933; }
+  .en-columnas { display:flex; align-items:flex-end; gap:8px; height:150px; margin-top:12px; padding:0 4px; border-bottom:1px solid var(--borde); }
+  .en-columnas div { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; font-size:12px; }
+  .en-columnas span.en-col { width:100%; max-width:56px; border-radius:6px 6px 0 0; background:linear-gradient(180deg, #60a5fa, #2563eb); min-height:2px; }
+  .en-columnas small { color:var(--tenue); margin-bottom:3px; }
+  .en-ejes { display:flex; gap:8px; padding:0 4px; font-size:12px; color:var(--tenue); } .en-ejes span { flex:1; text-align:center; }
+  .en-textos { max-height:280px; overflow:auto; margin:8px 0 0; padding:0; list-style:none; }
+  .en-textos li { padding:8px 10px; border-bottom:1px solid #eef0f3; font-size:13px; white-space:pre-line; }
+  .en-textos li small { display:block; color:var(--tenue); }
+  .en-promedio { font-size:28px; font-weight:800; color:var(--primario); }
+</style>

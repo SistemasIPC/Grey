@@ -1,0 +1,474 @@
+{% extends 'presbiterio/principal.html' %}
+
+{% block content %}
+<style>
+  .mo { --borde:#d9dde3; --suave:#f5f7fa; --texto:#1f2933; --tenue:#66707c; --primario:#1d4ed8; --peligro:#b42318;
+        --ok:#067647; --aviso:#8a5a00; color:var(--texto); font-size:14px; max-width:1280px; margin:0 auto; }
+  .mo * { box-sizing:border-box; }
+  .mo-cab { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin:12px 0; }
+  .mo-cab h1 { margin:0; font-size:22px; }
+  .mo select, .mo input[type=text], .mo textarea { padding:7px 9px; border:1px solid var(--borde); border-radius:8px; font:inherit; background:#fff; width:100%; }
+  .mo-cab select { width:auto; }
+  .mo-chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 14px; }
+  .mo-chip { padding:3px 10px; border-radius:999px; background:var(--suave); border:1px solid var(--borde); font-size:12px; white-space:nowrap; }
+  .mo-chip.ok { background:#e7f6ec; border-color:#abe0bf; color:var(--ok); font-weight:600; }
+  .mo-chip.no { background:#fdecea; border-color:#f6c9c3; color:var(--peligro); font-weight:600; }
+  .mo-chip.av { background:#fff7e6; border-color:#f5d79e; color:var(--aviso); font-weight:600; }
+  .mo-chip.activa { background:#1d4ed8; border-color:#1d4ed8; color:#fff; font-weight:700; }
+  .mo-chip.retirada { background:#f1f5f9; color:#64748b; text-decoration:line-through; }
+  .mo-cols { display:grid; grid-template-columns:1fr 1.15fr; gap:16px; align-items:start; }
+  @media (max-width: 960px) { .mo-cols { grid-template-columns:1fr; } }
+  .mo-panel { border:1px solid var(--borde); border-radius:12px; background:#fff; }
+  .mo-panel > header { padding:12px 14px; border-bottom:1px solid var(--borde); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .mo-panel h2 { margin:0; font-size:16px; }
+  .mo-cuerpo { padding:14px; }
+  .mo-pestanas { display:inline-flex; border:1px solid var(--borde); border-radius:8px; overflow:hidden; }
+  .mo-pestanas button { border:0; background:#fff; padding:6px 11px; font:inherit; cursor:pointer; }
+  .mo-pestanas button.activa { background:var(--primario); color:#fff; }
+  .mo-lista { list-style:none; margin:0; padding:8px; max-height:70vh; overflow-y:auto; }
+  .mo-item { border:1px solid var(--borde); border-radius:10px; margin-bottom:8px; overflow:hidden; }
+  .mo-item.es-activa { border-color:#1d4ed8; box-shadow:0 0 0 2px #c3d4ff; }
+  .mo-fila { display:flex; gap:10px; align-items:center; padding:9px 11px; cursor:pointer; }
+  .mo-fila:hover { background:var(--suave); }
+  .mo-fila.sel { background:#eef3ff; }
+  .mo-fila.derivada { padding-left:26px; border-top:1px dashed #e2e8f0; font-size:13px; }
+  .mo-fila.derivada::before { content:"↳"; color:var(--tenue); margin-left:-14px; }
+  .mo-fila.activa-fila { background:#e8efff; }
+  .mo-txt { flex:1; min-width:0; }
+  .mo-titulo { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mo-sub { font-size:12px; color:var(--tenue); }
+  .mo-btn { border:0; border-radius:8px; padding:7px 12px; font:inherit; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .mo-btn:disabled { opacity:.45; cursor:not-allowed; }
+  .mo-btn.primario { background:var(--primario); color:#fff; }
+  .mo-btn.exito { background:#067647; color:#fff; }
+  .mo-btn.aviso { background:#fff7e6; color:var(--aviso); border:1px solid #f5d79e; }
+  .mo-btn.peligro { background:#fff; color:var(--peligro); border:1px solid #f6c9c3; }
+  .mo-btn.sec { background:var(--suave); color:var(--texto); border:1px solid var(--borde); }
+  .mo-btn.mini { padding:4px 9px; font-size:12px; }
+  .mo-acciones { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .mo-dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:10px 0; font-size:13px; }
+  .mo-dl dt { color:var(--tenue); }
+  .mo-dl dd { margin:0; }
+  .mo-seccion { border-top:1px solid var(--borde); margin-top:14px; padding-top:12px; }
+  .mo-seccion h3 { margin:0 0 8px; font-size:14px; }
+  .mo-der { display:flex; gap:8px; align-items:center; padding:8px 10px; border:1px solid var(--borde); border-radius:8px; margin-bottom:6px; }
+  .mo-der.es-activa { border-color:#1d4ed8; background:#eef3ff; }
+  .mo-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mo-campo { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
+  .mo-campo label { font-size:13px; font-weight:600; }
+  .mo-nota { font-size:12px; color:var(--tenue); }
+  .mo-aviso { padding:9px 12px; border-radius:8px; background:#fff7e6; border:1px solid #f5d79e; font-size:13px; margin-bottom:10px; }
+  .mo-vacio { padding:24px; text-align:center; color:var(--tenue); }
+  #mo-dialogo { border:0; border-radius:14px; padding:0; width:min(600px, 94vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #mo-dialogo::backdrop { background:rgba(15,23,42,.45); }
+  .mo-dlg-cab, .mo-dlg-pie { padding:14px 18px; }
+  .mo-dlg-cab { border-bottom:1px solid #e5e7eb; } .mo-dlg-cab h3 { margin:0; }
+  .mo-dlg-pie { border-top:1px solid #e5e7eb; display:flex; justify-content:flex-end; gap:8px; background:#f8fafc; }
+  .mo-radio { display:flex; gap:16px; margin-bottom:10px; }
+  .mo-carac { border:1px solid var(--borde); border-radius:10px; background:var(--suave); padding:10px 12px; margin:10px 0; font-size:13px; }
+  .mo-carac .mo-chips { margin:6px 0; }
+  .mo-carac p { margin:4px 0 0; }
+  .mo-chip.si { background:#e7f6ec; border-color:#abe0bf; color:var(--ok); }
+  .mo-chip.nn { background:#fdecea; border-color:#f6c9c3; color:var(--peligro); }
+  .mo-chip.cc { background:#fff7e6; border-color:#f5d79e; color:var(--aviso); }
+  .mo-votaciones { width:100%; border-collapse:collapse; font-size:12px; }
+  .mo-votaciones th, .mo-votaciones td { padding:5px 7px; border-bottom:1px solid #eef0f3; text-align:left; }
+  .mo-votaciones th { background:var(--suave); color:var(--tenue); text-transform:uppercase; font-size:11px; }
+  .mo-toast { position:fixed; right:20px; bottom:20px; padding:12px 16px; border-radius:10px; color:#fff; background:#1f2933;
+              box-shadow:0 6px 20px rgba(0,0,0,.18); opacity:0; transform:translateY(10px); transition:all .2s; z-index:1000; max-width:400px; }
+  .mo-toast.visible { opacity:1; transform:none; } .mo-toast.error { background:var(--peligro); }
+</style>
+
+<div class="mo">
+  <div class="barra-superior">
+    <a href="{% url 'asambleas' %}">&#x1F860; Asambleas</a>
+    <a href="{% url 'tablero_asamblea' %}">Tablero de la asamblea</a>
+  </div>
+
+  <div class="mo-cab">
+    <h1>Mociones: {{ asamblea.titulo }}</h1>
+    <select id="mo-asamblea" aria-label="Asamblea">
+      {% for a in asambleas %}
+        <option value="{% url 'mociones' a.id %}" {% if a.id == asamblea.id %}selected{% endif %}>N.º {{ a.numero }} · {{ a.titulo }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mo-chips" id="mo-estado-general"></div>
+
+  <div class="mo-cols">
+    <!-- ================= Listado ================= -->
+    <section class="mo-panel">
+      <header>
+        <h2>Mociones <span class="mo-sub" id="mo-contador"></span></h2>
+        <div style="display:flex; gap:8px; align-items:center">
+          <div class="mo-pestanas">
+            <button type="button" data-filtro="pendientes" class="activa">Pendientes</button>
+            <button type="button" data-filtro="todas">Todas</button>
+          </div>
+          <button type="button" class="mo-btn primario" id="mo-nueva">+ Nueva moción</button>
+        </div>
+      </header>
+      <ul class="mo-lista" id="mo-lista"></ul>
+    </section>
+
+    <!-- ================= Detalle ================= -->
+    <section class="mo-panel">
+      <header><h2>Detalle de la moción</h2></header>
+      <div class="mo-cuerpo" id="mo-detalle"><div class="mo-vacio">Seleccione una moción del listado.</div></div>
+    </section>
+  </div>
+</div>
+
+<!-- ================= Nueva moción principal ================= -->
+<dialog id="mo-dialogo">
+  <form id="mo-form" method="dialog" novalidate>
+    <div class="mo-dlg-cab"><h3>Nueva moción principal</h3></div>
+    <div class="mo-cuerpo">
+      <div class="mo-radio">
+        <label><input type="radio" name="presenta" value="organo" checked> La presenta un órgano</label>
+        <label><input type="radio" name="presenta" value="asistente" id="mo-r-asistente"> La presenta un asistente</label>
+      </div>
+      <div class="mo-nota" id="mo-nota-asistente" style="margin:-4px 0 10px"></div>
+      <div class="mo-campo" id="mo-campo-organo">
+        <label for="mo-organo">Órgano</label>
+        <select id="mo-organo">
+          <option value="">Seleccione...</option>
+          {% for o in organos %}<option value="{{ o.id }}">{{ o.descripcion }}</option>{% endfor %}
+        </select>
+        {% if not organos %}<span class="mo-nota">No hay órganos habilitados para presentar mociones.</span>{% endif %}
+      </div>
+      <div class="mo-grid2" id="mo-campos-asistente" hidden>
+        <div class="mo-campo"><label for="mo-proponente">Propone</label><select id="mo-proponente"></select></div>
+        <div class="mo-campo"><label for="mo-secunda">Secunda</label><select id="mo-secunda"></select></div>
+      </div>
+      <div class="mo-campo"><label for="mo-titulo">Título</label><input type="text" id="mo-titulo" maxlength="200"></div>
+      <div class="mo-campo"><label for="mo-descripcion">Descripción</label><textarea id="mo-descripcion" rows="4"></textarea></div>
+      <div id="mo-carac-principal"></div>
+      <div class="mo-nota">Se registra como moción principal, en estado “Sin tratamiento”.</div>
+    </div>
+    <div class="mo-dlg-pie">
+      <button type="button" class="mo-btn sec" id="mo-cancelar">Cancelar</button>
+      <button type="submit" class="mo-btn primario" id="mo-guardar">Registrar moción</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="mo-toast" id="mo-toast" role="status" aria-live="polite"></div>
+
+{{ datos|json_script:"mo-datos" }}
+<script>
+(function () {
+  const CSRF = "{{ csrf_token }}";
+  const URL_CREAR = "{% url 'mocion_crear' asamblea.id %}";
+  const URL_ACCION = "{% url 'mocion_accion' asamblea.id 0 'X' %}";   // .../0/X/
+  let datos = JSON.parse(document.getElementById("mo-datos").textContent);
+  // Las características y los tipos llegan con los datos del tablero
+  const TIPOS_DERIVADOS = datos.tipos_derivados || [];
+  const CARAC_PRINCIPAL = datos.caracteristicas_principal || null;
+  let filtro = "pendientes", seleccion = null;
+
+  const $ = id => document.getElementById(id);
+  function el(tag, props = {}, ...hijos) {
+    const n = document.createElement(tag);
+    Object.entries(props).forEach(([k, v]) => { if (k === "class") n.className = v; else if (v !== undefined) n[k] = v; });
+    hijos.flat().forEach(h => h != null && h !== false && n.append(h));
+    return n;
+  }
+  let tToast;
+  function toast(msg, error = false) {
+    const t = $("mo-toast"); t.textContent = msg; t.className = "mo-toast visible" + (error ? " error" : "");
+    clearTimeout(tToast); tToast = setTimeout(() => t.className = "mo-toast", 3800);
+  }
+  const urlAccion = (id, accion) => URL_ACCION.replace("/0/X/", `/${id}/${accion}/`);
+  async function enviar(url, cuerpo) {
+    const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF},
+                                body: JSON.stringify(cuerpo || {})});
+    let j = {}; try { j = await r.json(); } catch (_) { j = {message: "Error del servidor (" + r.status + ")"}; }
+    if (!r.ok || j.status !== "success") throw new Error(j.message || "No se pudo completar la acción");
+    return j;
+  }
+  async function ejecutar(url, cuerpo, boton) {
+    if (boton) boton.disabled = true;
+    try {
+      const j = await enviar(url, cuerpo);
+      datos = j; if (j.id) seleccion = j.id;
+      if (!buscar(seleccion)) seleccion = null;
+      renderTodo(); toast(j.message); return true;
+    } catch (e) { toast(e.message, true); if (boton) boton.disabled = false; return false; }
+  }
+
+  // ---------- consultas ----------
+  const todas = () => datos.mociones.flatMap(p => [p, ...p.derivadas]);
+  const buscar = id => todas().find(m => m.id === id);
+  const padreDe = m => m.principal ? m : datos.mociones.find(p => p.id === m.id_padre);
+  function claseEstado(m) {
+    return {activa: "mo-chip activa", pendiente: "mo-chip av", retirada: "mo-chip retirada", resuelta: "mo-chip"}[m.estado_clave];
+  }
+  function quienPresenta(m) {
+    if (m.presenta === "organo") return `Órgano: ${m.organo}`;
+    const p = m.proponente ? m.proponente.nombre : "—", s = m.secunda ? m.secunda.nombre : "—";
+    return `Propone: ${p} · Secunda: ${s}`;
+  }
+  // Motivo por el que no se puede activar (null = se puede)
+  function motivoNoActivar(m) {
+    if (!datos.editable) return "La asamblea está cerrada.";
+    if (datos.votacion_abierta) return "Hay una votación en curso.";
+    if (!m.pendiente) return "La moción ya está resuelta o retirada.";
+    if (m.bloqueada_por_derivadas) return "Primero se deben resolver sus mociones derivadas.";
+    if (!m.principal && !padreDe(m).pendiente) return "La moción principal ya no está pendiente.";
+    if (!datos.sesion_en_curso) return "Debe haber una sesión en curso.";
+    if (!datos.quorum) return "La sesión debe tener quórum.";
+    return null;
+  }
+  function botonActivar(m, mini) {
+    const clase = "mo-btn " + (mini ? "mini " : "");
+    if (m.activa) {
+      const b = el("button", {type: "button", class: clase + "aviso", textContent: "Desactivar",
+                              disabled: !datos.editable || datos.votacion_abierta,
+                              title: datos.votacion_abierta ? "Hay una votación en curso." : ""});
+      b.addEventListener("click", ev => { ev.stopPropagation(); ejecutar(urlAccion(m.id, "desactivar"), {}, b); });
+      return b;
+    }
+    const motivo = motivoNoActivar(m);
+    const b = el("button", {type: "button", class: clase + "exito", textContent: "Activar", disabled: !!motivo, title: motivo || "Poner en tratamiento"});
+    b.addEventListener("click", ev => { ev.stopPropagation(); ejecutar(urlAccion(m.id, "activar"), {}, b); });
+    return b;
+  }
+  function botonRetirar(m, mini) {
+    const b = el("button", {type: "button", class: "mo-btn peligro " + (mini ? "mini" : ""), textContent: "Retirar moción",
+                            disabled: !datos.editable || !m.pendiente || datos.votacion_abierta});
+    b.addEventListener("click", ev => {
+      ev.stopPropagation();
+      const extra = m.principal && m.derivadas.some(d => d.pendiente) ? " También se retirarán sus derivadas pendientes." : "";
+      if (confirm(`¿Retirar la moción "${m.titulo}"?${extra}`)) ejecutar(urlAccion(m.id, "retirar"), {}, b);
+    });
+    return b;
+  }
+
+  // ---------- características del tipo de moción ----------
+  function cajaCaracteristicas(c) {
+    if (!c) return null;
+    const valor = (etq, v) => el("span", {class: "mo-chip " + ({"Sí": "si", "No": "nn", "Con condiciones": "cc"}[v] || ""),
+                                          textContent: `${etq}: ${v}`});
+    return el("div", {class: "mo-carac"},
+      el("div", {}, el("b", {textContent: `Clase: ${c.clase}`}), c.referencia ? ` (${c.referencia})` : "",
+         c.proposito_clase ? el("span", {class: "mo-sub", textContent: ` · ${c.proposito_clase}`}) : null),
+      el("div", {class: "mo-chips"},
+        el("span", {class: "mo-chip " + (c.requiere_secundar ? "si" : "nn"), textContent: c.requiere_secundar ? "Requiere secundar" : "No requiere secundar"}),
+        el("span", {class: "mo-chip", textContent: `Votación: ${c.votacion}${c.detalle_votacion ? " (" + c.detalle_votacion + ")" : ""}`}),
+        valor("Debatible", c.debatible), valor("Enmendable", c.enmendable), valor("Reconsiderable", c.reconsiderable)),
+      c.caracteristicas ? el("p", {textContent: c.caracteristicas}) : null);
+  }
+
+  // ---------- estado general ----------
+  function renderGeneral() {
+    const chips = [];
+    chips.push(datos.editable ? el("span", {class: "mo-chip ok", textContent: "Asamblea abierta"})
+                              : el("span", {class: "mo-chip no", textContent: "Asamblea cerrada: solo consulta"}));
+    if (datos.sesion) chips.push(el("span", {class: "mo-chip " + (datos.sesion_en_curso ? "ok" : "av"),
+                                  textContent: `${datos.sesion} · ${datos.sesion_en_curso ? "en curso" : "pausada"}`}));
+    else chips.push(el("span", {class: "mo-chip av", textContent: "Sin sesión abierta: solo los órganos pueden presentar mociones"}));
+    if (datos.votacion_abierta) chips.push(el("span", {class: "mo-chip activa", textContent: "🗳️ Votación en curso: la moción activa no se puede modificar"}));
+    if (datos.sesion_en_curso) chips.push(el("span", {class: "mo-chip " + (datos.quorum ? "ok" : "no"),
+                                          textContent: datos.quorum ? "Con quórum" : "Sin quórum: no se pueden tratar mociones"}));
+    $("mo-estado-general").replaceChildren(...chips);
+    $("mo-nueva").hidden = !datos.editable;
+  }
+
+  // ---------- listado ----------
+  function renderLista() {
+    const visibles = datos.mociones.filter(p => filtro === "todas" || p.pendiente || p.derivadas.some(d => d.pendiente));
+    const pend = datos.mociones.filter(p => p.pendiente).length;
+    $("mo-contador").textContent = `(${pend} pendiente${pend === 1 ? "" : "s"} de ${datos.mociones.length})`;
+    const items = visibles.map(p => {
+      const activaAqui = p.activa || p.derivadas.some(d => d.activa);
+      const fila = (m, derivada) => {
+        const f = el("div", {class: "mo-fila" + (derivada ? " derivada" : "") + (m.id === seleccion ? " sel" : "") + (m.activa ? " activa-fila" : "")},
+          el("div", {class: "mo-txt"},
+            el("div", {class: "mo-titulo", textContent: m.titulo}),
+            el("div", {class: "mo-sub", textContent: `${m.caracteristicas.clase} · ${m.tipo} · ${quienPresenta(m)}`})),
+          el("span", {class: claseEstado(m), textContent: m.activa ? "● Activa" : m.estado}),
+          m.pendiente && datos.editable ? botonActivar(m, true) : null);
+        f.addEventListener("click", () => { seleccion = m.id; renderLista(); renderDetalle(); });
+        return f;
+      };
+      const derivadas = p.derivadas.filter(d => filtro === "todas" || d.pendiente || d.activa);
+      return el("li", {class: "mo-item" + (activaAqui ? " es-activa" : "")}, fila(p, false), derivadas.map(d => fila(d, true)));
+    });
+    $("mo-lista").replaceChildren(...(items.length ? items : [el("li", {class: "mo-vacio",
+      textContent: datos.mociones.length ? "No hay mociones pendientes." : "Aún no hay mociones en esta asamblea."})]));
+  }
+
+  // ---------- detalle ----------
+  function renderDetalle() {
+    const m = seleccion && buscar(seleccion);
+    if (!m) { $("mo-detalle").replaceChildren(el("div", {class: "mo-vacio", textContent: "Seleccione una moción del listado."})); return; }
+    const padre = padreDe(m);
+    const partes = [];
+    partes.push(el("div", {class: "mo-chips"},
+      el("span", {class: "mo-chip", textContent: m.principal ? "Principal" : `Derivada · ${m.tipo}`}),
+      el("span", {class: claseEstado(m), textContent: m.activa ? "● Activa · " + m.estado : m.estado}),
+      m.votada ? el("span", {class: "mo-chip", textContent: "Votada"}) : null));
+    partes.push(el("h2", {textContent: m.titulo, style: "margin:4px 0 6px"}));
+    if (!m.principal) {
+      const a = el("a", {href: "#", textContent: padre.titulo});
+      a.addEventListener("click", ev => { ev.preventDefault(); seleccion = padre.id; renderLista(); renderDetalle(); });
+      partes.push(el("div", {class: "mo-sub"}, "Derivada de: ", a));
+    }
+    const dl = el("dl", {class: "mo-dl"});
+    const fila = (k, v) => dl.append(el("dt", {textContent: k}), el("dd", {textContent: v || "—"}));
+    if (m.presenta === "organo") { fila("Presentada por", `Órgano: ${m.organo}`); fila("Secunda", "No requiere (órgano)"); }
+    else {
+      fila("Propone", m.proponente ? `${m.proponente.nombre} (${m.proponente.tipo_miembro})` : "");
+      fila("Secunda", m.secunda ? `${m.secunda.nombre} (${m.secunda.tipo_miembro})`
+                                : (m.caracteristicas.requiere_secundar ? "" : "No requiere (según su tipo)"));
+    }
+    fila("Sesión", m.sesion || "Fuera de sesión"); fila("Registrada", m.creado);
+    partes.push(dl);
+    partes.push(cajaCaracteristicas(m.caracteristicas));
+
+    // Descripción (único campo editable)
+    const editable = datos.editable && m.pendiente && !datos.votacion_abierta;
+    const txt = el("textarea", {rows: 5, value: m.descripcion, disabled: !editable});
+    const bGuardar = el("button", {type: "button", class: "mo-btn sec", textContent: "Guardar descripción", disabled: !editable});
+    bGuardar.addEventListener("click", () => ejecutar(urlAccion(m.id, "descripcion"), {descripcion: txt.value}, bGuardar));
+    partes.push(el("div", {class: "mo-campo"}, el("label", {textContent: "Descripción"}), txt));
+
+    const acciones = el("div", {class: "mo-acciones"}, bGuardar);
+    if (m.pendiente) {
+      const b = botonActivar(m, false);
+      if (m.bloqueada_por_derivadas && !m.activa) b.textContent = "Activar (resuelva las derivadas)";
+      acciones.append(b, botonRetirar(m, false));
+    }
+    if (m.puede_eliminar && datos.editable) {
+      const bEli = el("button", {type: "button", class: "mo-btn peligro", textContent: "Eliminar"});
+      bEli.addEventListener("click", () => { if (confirm("¿Eliminar definitivamente esta moción?")) ejecutar(urlAccion(m.id, "eliminar"), {}, bEli); });
+      acciones.append(bEli);
+    }
+    partes.push(acciones);
+
+    if (m.votaciones.length) {
+      const filas = m.votaciones.map(v => el("tr", {},
+        el("td", {textContent: v.intento}), el("td", {textContent: v.estado}), el("td", {textContent: v.modalidad}),
+        el("td", {textContent: v.unanimidad ? "Unanimidad" : `${v.a_favor} / ${v.en_contra} / ${v.en_blanco}`}),
+        el("td", {textContent: `${v.inicio}${v.cierre ? " – " + v.cierre : ""}`}), el("td", {textContent: v.nota})));
+      partes.push(el("div", {class: "mo-seccion"}, el("h3", {textContent: `Votaciones (${m.votaciones.length})`}),
+        el("table", {class: "mo-votaciones"},
+          el("thead", {}, el("tr", {}, ...["Intento", "Estado", "Modalidad", "Favor / Contra / Blanco", "Hora", "Nota"].map(h => el("th", {textContent: h})))),
+          el("tbody", {}, filas))));
+    }
+    if (m.principal) partes.push(seccionDerivadas(m));
+    $("mo-detalle").replaceChildren(...partes);
+  }
+
+  function seccionDerivadas(p) {
+    const s = el("div", {class: "mo-seccion"}, el("h3", {textContent: `Mociones derivadas (${p.derivadas.length})`}));
+    if (p.derivadas.length) {
+      p.derivadas.forEach(d => {
+        const caja = el("div", {class: "mo-der" + (d.activa ? " es-activa" : "")},
+          el("div", {class: "mo-txt"},
+            el("div", {class: "mo-titulo", textContent: d.titulo}),
+            el("div", {class: "mo-sub", textContent: `${d.tipo} · ${quienPresenta(d)}`})),
+          el("span", {class: claseEstado(d), textContent: d.activa ? "● Activa" : d.estado}),
+          d.pendiente ? botonActivar(d, true) : null,
+          d.pendiente ? botonRetirar(d, true) : null);
+        caja.style.cursor = "pointer";
+        caja.addEventListener("click", () => { seleccion = d.id; renderLista(); renderDetalle(); });
+        s.append(caja);
+      });
+    } else s.append(el("p", {class: "mo-nota", textContent: "Esta moción no tiene derivadas."}));
+
+    // Formulario de nueva derivada
+    let motivo = null;
+    if (!datos.editable) motivo = "La asamblea está cerrada.";
+    else if (datos.votacion_abierta) motivo = "Hay una votación en curso.";
+    else if (!p.pendiente) motivo = "La moción principal ya no está pendiente.";
+    else if (!datos.sesion_en_curso) motivo = "Para crear mociones derivadas debe haber una sesión en curso.";
+    else if (!datos.quorum) motivo = "La sesión debe tener quórum.";
+    else if (datos.presentes.length < 2) motivo = "Debe haber al menos dos asistentes presentes en la sesión (propone y secunda).";
+    else if (!TIPOS_DERIVADOS.length) motivo = "No hay tipos de moción distintos de “Principal” en el catálogo Tipo_mocion.";
+    const f = el("div", {class: "mo-seccion"}, el("h3", {textContent: "Nueva moción derivada"}));
+    if (motivo) { f.append(el("div", {class: "mo-aviso", textContent: motivo})); s.append(f); return s; }
+
+    const opc = (lista, vacio) => [el("option", {value: "", textContent: vacio}), ...lista.map(o => el("option", {value: o.id, textContent: o.d}))];
+    // Tipos agrupados por clase (Auxiliares, Privilegiadas, Contingentes, Para reconsiderar asuntos)
+    const grupos = new Map();
+    TIPOS_DERIVADOS.forEach(t => { if (!grupos.has(t.clase)) grupos.set(t.clase, []); grupos.get(t.clase).push(t); });
+    const tipo = el("select", {}, el("option", {value: "", textContent: "Seleccione..."}),
+      [...grupos.entries()].map(([clase, lista]) => el("optgroup", {label: clase},
+        lista.map(t => el("option", {value: t.id, textContent: t.d})))));
+    const infoTipo = el("div");
+    const prop = el("select", {}, opc(datos.presentes, "Seleccione..."));
+    const sec = el("select", {}, opc(datos.presentes, "Seleccione..."));
+    const tit = el("input", {type: "text", maxLength: 200});
+    const desc = el("textarea", {rows: 3});
+    const campo = (etq, ctrl) => el("div", {class: "mo-campo"}, el("label", {textContent: etq}), ctrl);
+    const bCrear = el("button", {type: "button", class: "mo-btn primario", textContent: "Crear y activar derivada"});
+    bCrear.addEventListener("click", () => ejecutar(urlAccion(p.id, "derivada"), {
+      id_tipo: tipo.value, titulo: tit.value, descripcion: desc.value, id_proponente: prop.value, id_secunda: sec.value}, bCrear));
+    const campoSec = campo("Secunda", sec);
+    tipo.addEventListener("change", () => {
+      const t = TIPOS_DERIVADOS.find(x => String(x.id) === tipo.value);
+      infoTipo.replaceChildren(t ? cajaCaracteristicas(t) : "");
+      const requiere = !t || t.requiere_secundar;
+      campoSec.querySelector("label").textContent = requiere ? "Secunda" : "Secunda (no requerida para este tipo)";
+    });
+    f.append(el("div", {class: "mo-grid2"}, campo("Tipo de moción", tipo), campo("Título", tit)),
+             infoTipo,
+             el("div", {class: "mo-grid2"}, campo("Propone", prop), campoSec),
+             campo("Descripción", desc),
+             el("div", {class: "mo-nota", textContent: "La derivada queda activa de inmediato y la principal no se podrá activar hasta resolver sus derivadas."}),
+             el("div", {class: "mo-acciones"}, bCrear));
+    s.append(f);
+    return s;
+  }
+
+  // ---------- nueva moción principal ----------
+  function llenarPresentes(sel) {
+    sel.replaceChildren(el("option", {value: "", textContent: "Seleccione..."}),
+      ...datos.presentes.map(o => el("option", {value: o.id, textContent: o.d})));
+  }
+  function modoPresenta() {
+    const asistente = document.querySelector("input[name=presenta]:checked").value === "asistente";
+    $("mo-campo-organo").hidden = asistente;
+    $("mo-campos-asistente").hidden = !asistente;
+  }
+  $("mo-nueva").addEventListener("click", () => {
+    $("mo-form").reset();
+    const puedeAsistente = !!datos.sesion && datos.presentes.length >= 2;
+    $("mo-r-asistente").disabled = !puedeAsistente;
+    $("mo-nota-asistente").textContent = !datos.sesion
+      ? "Sin sesión abierta solo los órganos pueden presentar mociones."
+      : (datos.presentes.length < 2 ? "Para que un asistente presente una moción debe haber al menos dos asistentes presentes en la sesión." : "");
+    llenarPresentes($("mo-proponente")); llenarPresentes($("mo-secunda"));
+    $("mo-carac-principal").replaceChildren(cajaCaracteristicas(CARAC_PRINCIPAL));
+    modoPresenta();
+    $("mo-dialogo").showModal();
+  });
+  document.querySelectorAll("input[name=presenta]").forEach(r => r.addEventListener("change", modoPresenta));
+  $("mo-cancelar").addEventListener("click", () => $("mo-dialogo").close());
+  $("mo-form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const presenta = document.querySelector("input[name=presenta]:checked").value;
+    const ok = await ejecutar(URL_CREAR, {
+      presenta, titulo: $("mo-titulo").value, descripcion: $("mo-descripcion").value,
+      id_organo: $("mo-organo").value, id_proponente: $("mo-proponente").value, id_secunda: $("mo-secunda").value,
+    }, $("mo-guardar"));
+    $("mo-guardar").disabled = false;
+    if (ok) $("mo-dialogo").close();
+  });
+
+  // ---------- eventos ----------
+  $("mo-asamblea").addEventListener("change", e => location.href = e.target.value);
+  document.querySelectorAll(".mo-pestanas button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".mo-pestanas button").forEach(x => x.classList.toggle("activa", x === b));
+    filtro = b.dataset.filtro; renderLista();
+  }));
+  function renderTodo() { renderGeneral(); renderLista(); renderDetalle(); }
+  // Selección inicial: la moción activa, si hay
+  const activa = todas().find(m => m.activa);
+  if (activa) seleccion = activa.id;
+  renderTodo();
+})();
+</script>
+{% endblock content %}

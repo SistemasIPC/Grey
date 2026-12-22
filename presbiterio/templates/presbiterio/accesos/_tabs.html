@@ -1,0 +1,5 @@
+<nav class="ac-tabs">
+  <a href="{% url 'usuarios_presbiterio' %}" class="{% if pestana == 'usuarios' %}sel{% endif %}">👥 Usuarios</a>
+  <a href="{% url 'perfiles_usuario' %}" class="{% if pestana == 'perfiles' %}sel{% endif %}">🏷️ Perfiles</a>
+  <a href="{% url 'accesos_cargo' %}" class="{% if pestana == 'cargos' %}sel{% endif %}">🏛️ Accesos por órgano y cargo</a>
+</nav>
