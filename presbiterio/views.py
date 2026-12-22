@@ -110,6 +110,7 @@ class LoginPresbiterioView (LoginView):
 
 class PaginaRegistro(FormView):
     template_name = 'login/registro_presb.html'
+    extra_context = {"banner": "/media/header.jpg"}
     #form_class = UserCreationForm
     form_class = RegistroUsuarioForm
     redirect_authenticated_user = True #una vez que esté autenticado se puede redireccionar
@@ -131,6 +132,9 @@ class PaginaRegistro(FormView):
 
 class PaginaRegistroPresbiterio(FormView):
     template_name = 'login/registro_presb.html'
+
+
+
     form_class = RegistroUsuarioForm
     redirect_authenticated_user = True #una vez que esté autenticado se puede redireccionar
     success_url = reverse_lazy('menu_principal_presbiterio') #Una vez registrado (y con sesión iniciada) va al menú
@@ -188,6 +192,8 @@ class PaginaRegistroPresbiterio(FormView):
         context["presbiterio"] = self.presbiterio
         context["org"] = self.presbiterio      # encabezado de la página (nombre y banner de la organización)
         context["banner"] = _banner(self.presbiterio)
+
+
 
         return context
 
