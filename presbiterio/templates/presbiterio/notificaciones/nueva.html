@@ -1,0 +1,37 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/notificaciones/_estilos.html' %}
+<div class="as" style="max-width:860px">
+  <div class="as-barra"><a href="{% url 'notificaciones' %}">&#x1F860; Notificaciones</a></div>
+  <div class="as-cab"><div><h1>Escribir a un usuario</h1><div class="sub">El mensaje llega a las notificaciones de cada destinatario dentro del sistema{% if respuesta_a %}, como respuesta a «{{ respuesta_a.titulo }}»{% endif %}.</div></div></div>
+  <form method="post" class="as-card as-form" novalidate>{% csrf_token %}
+    {% if respuesta_a %}<input type="hidden" name="respuesta" value="{{ respuesta_a.id }}">{% endif %}
+    <div class="as-campo ancho">
+      <label for="{{ form.para.id_for_label }}">Para</label>
+      <input type="search" id="nt-buscar" placeholder="Buscar por nombre…" style="margin-bottom:6px">
+      {% if grupos %}<div class="nt-grupos"><span class="as-meta">Agregar a los miembros de:</span>
+        {% for g in grupos %}<button type="button" class="as-btn claro" data-usuarios="{% for u in g.usuarios %}{{ u }}{% if not forloop.last %},{% endif %}{% endfor %}">{{ g.nombre }} ({{ g.usuarios|length }})</button>{% endfor %}</div>{% endif %}
+      {{ form.para }}
+      <span class="ayuda">Mantenga presionada la tecla Ctrl (o ⌘) para elegir varios. <b id="nt-cuantos"></b></span>
+      {% for e in form.para.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.titulo clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.texto clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.copia_correo clase="ancho" %}
+    </div>
+    <div class="as-pie"><a class="as-btn claro" href="{% url 'notificaciones' %}">Cancelar</a><button class="as-btn primario" type="submit">Enviar</button></div>
+  </form>
+</div>
+<script>
+(function () {
+  const sel = document.querySelector("select[name=para]"), buscar = document.getElementById("nt-buscar"), cuantos = document.getElementById("nt-cuantos");
+  function contar() { const n = [...sel.options].filter(o => o.selected).length; cuantos.textContent = n ? n + " seleccionado" + (n > 1 ? "s" : "") : ""; }
+  buscar.addEventListener("input", () => { const q = buscar.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    [...sel.options].forEach(o => { o.hidden = q && !o.text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q); }); });
+  document.querySelectorAll(".nt-grupos button").forEach(b => b.addEventListener("click", () => {
+    const ids = b.dataset.usuarios.split(","); [...sel.options].forEach(o => { if (ids.includes(o.value)) o.selected = true; }); contar(); }));
+  sel.addEventListener("change", contar); contar();
+})();
+</script>
+{% endblock content %}

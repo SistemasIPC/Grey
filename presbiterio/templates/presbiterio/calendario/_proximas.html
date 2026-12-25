@@ -1,0 +1,12 @@
+{% load calendario_tags %}{% if mostrar %}
+<div class="cal-proximas" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;margin:12px 0;max-width:760px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <b style="font-size:15px">📅 Próximas actividades</b><a href="{% url 'calendario' %}" style="font-size:13px">Ver calendario</a></div>
+  {% for a in actividades %}
+  <a href="{{ a.url }}" style="display:flex;gap:12px;align-items:center;padding:7px 0;border-top:1px solid #eef0f3;text-decoration:none;color:inherit">
+    <span style="flex:0 0 auto;width:46px;text-align:center;border-radius:10px;background:{{ a.color }}1a;color:{{ a.color }};padding:4px 0;line-height:1.1">
+      <b style="display:block;font-size:17px">{{ a.fecha|date:"d" }}</b><small style="font-size:11px;text-transform:uppercase">{{ a.fecha|mes_corto }}</small></span>
+    <span><b style="font-size:14px">{{ a.titulo }}</b><br><small style="color:#64748b">{% if a.hora %}{{ a.hora }} · {% endif %}{{ a.calendario }}{% if a.lugar %} · {{ a.lugar }}{% endif %}</small></span></a>
+  {% empty %}<div style="color:#64748b;font-size:13px">No hay actividades en los próximos 30 días.</div>{% endfor %}
+</div>
+{% endif %}

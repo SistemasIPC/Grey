@@ -1,0 +1,59 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/calendario/_estilos.html' %}
+<div class="as" style="max-width:900px">
+  <div class="as-barra"><a href="{% if a %}{% url 'calendario_actividad' a.id %}{% else %}{% url 'calendario_gestion' %}{% endif %}">&#x1F860; Volver</a></div>
+  <div class="as-cab"><div><h1>{% if nueva %}Nueva actividad{% else %}Editar actividad{% endif %}</h1>
+    <div class="sub">{% if nueva %}Elija el calendario donde se publica y quién la puede ver.{% else %}{{ a.calendario_nombre }}{% if a.serie %} · forma parte de una serie{% endif %}{% endif %}</div></div></div>
+  <form method="post" class="as-card as-form" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="as-alerta">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    <fieldset><legend>Actividad</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.calendario %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.categoria %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.titulo clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.descripcion clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.lugar %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.enlace %}
+    </div></fieldset>
+    <fieldset><legend>Fecha y hora</legend><div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.fecha %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.fecha_fin %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.hora_inicio %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.hora_fin %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.dias_recordatorio %}
+      {% if form.repetir %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.repetir %}
+      <div id="cal-hasta">{% include 'presbiterio/miembro/_campo.html' with campo=form.repetir_hasta %}</div>
+      {% endif %}
+    </div>{% if form.repetir %}<p class="as-meta">Al repetir se crea una actividad por fecha (máximo 60); luego puede editar o cancelar cada una.</p>{% endif %}</fieldset>
+    <fieldset><legend>Quién la ve</legend>
+      <div class="cal-vis">{% for r in form.visibilidad %}<label>{{ r.tag }} <span>{{ r.choice_label }}{% if r.data.value == 'P' %}<br><small class="as-meta">Todos los usuarios de la organización con acceso al calendario.</small>{% elif r.data.value == 'O' %}<br><small class="as-meta">Los miembros vigentes de los órganos que marque abajo{% if not nueva and a.organo %} y los de {{ a.organo.descripcion }}{% else %} (y los del órgano dueño){% endif %}.</small>{% else %}<br><small class="as-meta">Solo los miembros del órgano dueño; en el calendario general, solo quienes lo gestionan.</small>{% endif %}</span></label>{% endfor %}</div>
+      {% for e in form.visibilidad.errors %}<span class="error">{{ e }}</span>{% endfor %}
+      <div id="cal-invitados" class="as-campo ev-checks" style="margin-top:12px">{{ form.organos_invitados.label_tag }} {{ form.organos_invitados }}
+        {% for e in form.organos_invitados.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+    </fieldset>
+    {% if form.cancelada or form.aplicar_siguientes %}<fieldset><legend>Estado</legend><div class="as-campos">
+      {% if form.cancelada %}{% include 'presbiterio/miembro/_campo.html' with campo=form.cancelada clase="ancho" %}{% endif %}
+      {% if form.aplicar_siguientes %}{% include 'presbiterio/miembro/_campo.html' with campo=form.aplicar_siguientes clase="ancho" %}{% endif %}
+    </div></fieldset>{% endif %}
+    <div class="as-pie">
+      <a class="as-btn claro" href="{% if a %}{% url 'calendario_actividad' a.id %}{% else %}{% url 'calendario_gestion' %}{% endif %}">Cancelar</a>
+      <button class="as-btn primario" type="submit">{% if nueva %}Publicar actividad{% else %}Guardar cambios{% endif %}</button>
+    </div>
+  </form>
+</div>
+<script>
+(function () {
+  const invitados = document.getElementById("cal-invitados"), hasta = document.getElementById("cal-hasta");
+  const repetir = document.querySelector("[name=repetir]");
+  function actualizar() {
+    const vis = document.querySelector("[name=visibilidad]:checked");
+    invitados.style.display = vis && vis.value === "O" ? "" : "none";
+    if (hasta && repetir) hasta.style.display = repetir.value ? "" : "none";
+  }
+  document.querySelectorAll("[name=visibilidad]").forEach(r => r.addEventListener("change", actualizar));
+  if (repetir) repetir.addEventListener("change", actualizar);
+  actualizar();
+})();
+</script>
+{% endblock content %}

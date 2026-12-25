@@ -3,7 +3,7 @@
 <head>
 
         <meta charset="UTF-8">  <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Smart Cumberland</title>
+    <title>La Grey</title>
 
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -83,6 +83,25 @@
       .menu-grey .nav-link { color:#cbd5e1 !important; font-weight:500; padding:10px 14px !important; border-radius:9px; }
       .menu-grey .nav-link:hover, .menu-grey .nav-link.show, .menu-grey .nav-item.activa > .nav-link { color:#fff !important; background:rgba(255,255,255,.08); }
       .menu-grey .nav-item.activa > .nav-link { box-shadow:inset 0 -2px 0 #60a5fa; }
+      .menu-grey .campana > .nav-link { position:relative; padding:8px 10px !important; }
+      .menu-grey .campana .icono { font-size:18px; }
+      .menu-grey .campana .contador { position:absolute; top:3px; right:1px; min-width:18px; height:18px; padding:0 5px; border-radius:99px;
+        background:#ef4444; color:#fff; font-size:11px; font-weight:700; line-height:18px; text-align:center; }
+      .menu-grey .lista-notif { width:340px; max-width:92vw; }
+      .menu-grey .lista-notif .cab { display:flex; justify-content:space-between; align-items:center; padding:6px 12px 8px; font-size:14px; }
+      .menu-grey .lista-notif .cab span { color:#64748b; font-size:12.5px; }
+      .menu-grey .lista-notif .dropdown-item { display:flex; gap:10px; align-items:flex-start; white-space:normal; }
+      .menu-grey .lista-notif .ico { flex:0 0 auto; }
+      .menu-grey .lista-notif .txt b { display:block; font-weight:600; font-size:14px; }
+      .menu-grey .lista-notif .txt small { color:#64748b; font-size:12px; }
+      /* Muchas secciones: en pantallas medianas el menú se compacta; por debajo de 1200 px se pliega en el botón */
+      @media (min-width:1200px) and (max-width:1599px) {
+        .menu-grey .container-fluid { padding:6px 10px; }
+        .menu-grey .nav-link { padding:9px 7px !important; font-size:14px; }
+        .menu-grey .navbar-brand { font-size:15px; margin-right:8px; }
+        .menu-grey .navbar-brand .logo { height:28px; }
+        .menu-grey .nav-link.usuario .nombre-usuario { display:none; }
+      }
       .menu-grey .dropdown-menu { border:0; border-radius:14px; padding:8px; min-width:250px; box-shadow:0 18px 40px rgba(15,23,42,.18); margin-top:6px !important; }
       .menu-grey .dropdown-item { border-radius:9px; padding:8px 12px; font-size:14.5px; color:#1f2937; }
       .menu-grey .dropdown-item:hover { background:#eef3ff; color:#1d4ed8; }
@@ -91,7 +110,7 @@
       .menu-grey .avatar { width:32px; height:32px; border-radius:50%; background:#334155; color:#fff; display:grid; place-items:center; font-weight:700; font-size:13px; }
       .menu-grey .sin-menu { color:#94a3b8; font-size:14px; padding:10px 14px; }
     </style>
-    <nav class="navbar navbar-expand-lg navbar-dark menu-grey">
+    <nav class="navbar navbar-expand-xl navbar-dark menu-grey">
         <div class="container-fluid">
             <a class="navbar-brand" href="{% url 'menu_principal_presbiterio' %}">{% if request.session.ruta_logo_presbiterio %}<img class="logo" src="/media/{{ request.session.ruta_logo_presbiterio }}" alt="">{% endif %}
               {% firstof request.session.presbiterio_nombre request.session.des_organizacion "La Grey" %}</a>
@@ -116,10 +135,28 @@
 
                 <ul class="navbar-nav">
                     {% if request.user.is_authenticated %}
+                    {% notificaciones_menu as notif %}
+                    {% if notif %}
+                    <li class="nav-item dropdown campana">
+                        <a class="nav-link" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+                           title="Notificaciones" aria-label="Notificaciones{% if notif.sin_leer %}: {{ notif.sin_leer }} sin leer{% endif %}">
+                            <span class="icono">🔔</span>{% if notif.sin_leer %}<span class="contador">{% if notif.sin_leer > 99 %}99+{% else %}{{ notif.sin_leer }}{% endif %}</span>{% endif %}</a>
+                        <ul class="dropdown-menu dropdown-menu-end lista-notif">
+                            <li class="cab"><b>Notificaciones</b>{% if notif.sin_leer %}<span>{{ notif.sin_leer }} sin leer</span>{% endif %}</li>
+                            {% for n in notif.ultimas %}
+                            <li><a class="dropdown-item" href="{% url 'notificacion_detalle' n.id %}"><span class="ico">{{ n.icono }}</span>
+                                <span class="txt"><b>{{ n.titulo|truncatechars:60 }}</b><small>{{ n.get_tipo_display }} · {{ n.creada|hace }}</small></span></a></li>
+                            {% empty %}<li><span class="dropdown-item-text text-muted small">No tiene notificaciones sin leer.</span></li>{% endfor %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{% url 'notificaciones' %}">Ver todas</a></li>
+                            <li><a class="dropdown-item" href="{% url 'notificacion_nueva' %}">✏️ Escribir a un usuario</a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle usuario" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <span class="avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>
-                            {{ user.get_full_name|default:user.username }}</a>
+                            <span class="nombre-usuario">{{ user.get_full_name|default:user.username }}</span></a>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><span class="dropdown-item-text text-muted small">{{ user.username }}</span></li>
                             <li><a class="dropdown-item" href="{% url 'cambiar_contrasena' %}">🔑 Cambiar contraseña</a></li>
@@ -169,7 +206,7 @@
 
 
     <footer class="bg-dark text-white text-center py-3 mt-4">
-        <p>&copy; 2025 nexuscumberland.org - Todos los derechos reservados</p>
+        <p>&copy; 2025 La Grey - Todos los derechos reservados</p>
     </footer>
 </body>
 </html>

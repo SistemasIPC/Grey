@@ -1,0 +1,58 @@
+{% extends 'presbiterio/principal.html' %}
+{% load eventos_tags %}
+{% block content %}
+{% include 'presbiterio/calendario/_estilos.html' %}
+<div class="as" style="max-width:1200px">
+  <div class="as-barra"><a href="{% url 'menu_principal_presbiterio' %}">&#x1F860; Menú principal</a></div>
+  <div class="as-cab"><div><h1>Calendario</h1><div class="sub">Actividades del calendario general y de los órganos publicadas para usted{% if con_otros %}, con las asambleas y los eventos{% endif %}.</div></div>
+    <div class="as-acciones">{% if puede_publicar %}<a class="as-btn claro" href="{% url 'calendario_gestion' %}">Mis calendarios</a><a class="as-btn primario" href="{% url 'calendario_crear' %}">+ Nueva actividad</a>{% endif %}</div></div>
+
+  <form method="get" class="as-filtros">
+    <input type="hidden" name="mes" value="{{ primero|date:'Y-m' }}">{% if vista == 'lista' %}<input type="hidden" name="vista" value="lista">{% endif %}
+    <label>Calendario<select name="calendario" onchange="this.form.submit()"><option value="">Todos</option>
+      {% for v, t in calendarios %}<option value="{{ v }}" {% if f.calendario == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Categoría<select name="categoria" onchange="this.form.submit()"><option value="">Todas</option>
+      {% for v, t in categorias %}<option value="{{ v }}" {% if f.categoria == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Asambleas y eventos<select name="asambleas" onchange="this.form.submit()"><option value="1">Mostrar</option><option value="0" {% if not con_otros %}selected{% endif %}>Ocultar</option></select></label>
+    <noscript><button class="as-btn primario" type="submit">Filtrar</button></noscript>
+  </form>
+
+  <div class="cal-barra">
+    <a class="as-btn claro" href="{{ url_anterior }}" title="Mes anterior">‹</a>
+    <h2>{{ titulo_mes }}</h2>
+    <a class="as-btn claro" href="{{ url_siguiente }}" title="Mes siguiente">›</a>
+    <a class="as-btn claro" href="{{ url_hoy }}">Hoy</a>
+    <span class="sep"></span>
+    <nav class="ev-nav" style="margin:0;border:0">
+      <a href="?{% for k, v in f.items %}{% if k != 'vista' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}" class="{% if vista == 'mes' %}actual{% endif %}">Mes</a>
+      <a href="?{% for k, v in f.items %}{% if k != 'vista' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}vista=lista" class="{% if vista == 'lista' %}actual{% endif %}">Lista</a></nav>
+    <a class="as-btn claro" href="{% url 'calendario_ics_mes' %}?mes={{ primero|date:'Y-m' }}{% if f.calendario %}&calendario={{ f.calendario }}{% endif %}{% if f.categoria %}&categoria={{ f.categoria }}{% endif %}" title="Para Google Calendar, Outlook o el calendario del celular">⬇ Descargar mes (.ics)</a>
+  </div>
+
+  {% if vista == 'mes' %}
+  <table class="cal-grid" aria-label="Calendario de {{ titulo_mes }}">
+    <thead><tr>{% for d in dias_semana %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for semana in semanas %}<tr>{% for dia in semana %}
+      <td class="{% if not dia.del_mes %}fuera{% endif %} {% if dia.hoy %}hoy{% endif %}">
+        <div class="cal-num"><span>{{ dia.fecha.day }}</span>{% if puede_publicar %}<a class="mas" href="{% url 'calendario_crear' %}?fecha={{ dia.fecha|date:'Y-m-d' }}" title="Nueva actividad este día">+</a>{% endif %}</div>
+        {% for e in dia.elementos %}{% if e.url %}<a{% else %}<span{% endif %} class="cal-ev {% if e.cancelada %}cancelada{% endif %} {% if not e.url %}sin-enlace{% endif %}" style="--c:{{ e.color }}" {% if e.url %}href="{{ e.url }}"{% endif %}
+           title="{{ e.titulo }} · {{ e.calendario }}{% if e.hora %} · {{ e.hora }}{% endif %}{% if e.lugar %} · {{ e.lugar }}{% endif %}{% if e.cancelada %} (cancelada){% endif %}">{% if e.hora and e.fecha == dia.fecha %}<b>{{ e.hora }}</b> {% endif %}{{ e.titulo }}{% if e.url %}</a>{% else %}</span>{% endif %}
+        {% endfor %}
+      </td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+    {% for e in lista %}
+      {% ifchanged e.fecha %}<div class="cal-dia">{{ e.fecha|dia_sin_anio }}</div>{% endifchanged %}
+      <div class="cal-item {% if e.cancelada %}cancelada{% endif %}" style="--c:{{ e.color }}">
+        <div class="hora">{% if e.hora %}{{ e.hora }}{% if e.hora_fin %}–{{ e.hora_fin }}{% endif %}{% else %}Todo el día{% endif %}</div>
+        <div>{% if e.url %}<a class="titulo" href="{{ e.url }}">{{ e.titulo }}</a>{% else %}<span class="titulo">{{ e.titulo }}</span>{% endif %}
+          <div class="as-meta"><span><i class="cal-color" style="--c:{{ e.color }}"></i>{{ e.calendario }}</span>{% if e.categoria %}<span>{{ e.categoria }}</span>{% endif %}
+            {% if e.fecha_fin != e.fecha %}<span>Hasta {{ e.fecha_fin|dia_corto }}</span>{% endif %}{% if e.lugar %}<span>📍 {{ e.lugar }}</span>{% endif %}
+            {% if e.cancelada %}<span class="as-chip peligro">Cancelada</span>{% endif %}</div></div>
+      </div>
+    {% empty %}<div class="as-card as-vacio">No hay actividades en {{ titulo_mes|lower }}.</div>{% endfor %}
+  {% endif %}
+
+  <div class="cal-leyenda">{% for nombre, c in colores %}<span><i style="background:{{ c }}"></i>{{ nombre }}</span>{% endfor %}<span>Los calendarios de los órganos tienen cada uno su color.</span></div>
+</div>
+{% endblock content %}

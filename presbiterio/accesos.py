@@ -11,7 +11,7 @@ Tres niveles:
      (p. ej. Consistorios → Comité de Evangelismo · Secretario).
    Un usuario sin perfil, sin extras y sin cargo con acceso no ve ningún módulo.
 3. Algunas opciones no se reparten porque las decide su propia regla (MODULOS_PROPIOS): Actas de órganos (secretario o moderador del órgano), Seguimiento del moderador y el consistorio de las
-   iglesias que uno modera.
+   iglesias que uno modera, y publicar en el calendario de su órgano (secretario o moderador).
 
 El middleware AccesoModulosMiddleware bloquea las direcciones de los módulos sin acceso, y la etiqueta {% menu_usuario %}
 arma el menú solo con lo permitido.
@@ -59,6 +59,14 @@ MODULOS = {
                           ("Asistencia por persona", "reporte_asistencia_personas")],
                          ["reporte_eventos_realizados", "reporte_evento_asistencia", "reporte_asistencia_personas"]),
     "mis_eventos": ("Mis eventos (a los que he asistido)", "Eventos", [("Mis eventos", "mis_eventos")], ["mis_eventos"]),
+    # Calendario: «calendario» lo ve; el secretario o moderador de un órgano publica en el de su órgano sin módulo
+    # (regla propia en calendario.py); «calendario_general» publica en el general y «calendario_organos» en todos.
+    "calendario": ("Calendario de actividades (ver)", "Calendario", [("Calendario", "calendario")],
+                   ["calendario", "calendario_ics_mes"]),
+    "calendario_general": ("Calendario general (publicar actividades de la organización)", "Calendario",
+                           [("Publicar actividades", "calendario_gestion")], []),
+    "calendario_organos": ("Calendarios de todos los órganos (publicar)", "Calendario",
+                           [("Publicar actividades", "calendario_gestion")], []),
     # Mensajes: el secretario o moderador de un órgano con eventos puede escribir a los inscritos de sus eventos sin
     # el módulo (regla propia en mensajes.py); «mensajes» da asamblea, eventos y general.
     "mensajes": ("Enviar mensajes (asamblea, eventos y general)", "Mensajes",
@@ -67,6 +75,11 @@ MODULOS = {
     "mensajes_historial": ("Historial de mensajes de toda la organización", "Mensajes", [], []),
     # Encuestas: el secretario o moderador de un órgano programa las de su órgano y sus eventos sin el módulo;
     # «encuestas» (administrador) las de toda la organización.
+    "notificaciones": ("Notificaciones (bandeja, mensajes internos y recordatorios)", "Mensajes",
+                       [("Mis notificaciones", "notificaciones"), ("Escribir a un usuario", "notificacion_nueva"),
+                        ("Mensajes internos enviados", "notificaciones_enviadas")],
+                       ["notificaciones", "notificaciones_leer_todas", "notificacion_nueva", "notificaciones_enviadas",
+                        "notificacion_detalle", "notificacion_marcar", "notificacion_eliminar", "notificacion_responder"]),
     "encuestas": ("Encuestas (administrar todas)", "Encuestas", [("Encuestas", "encuestas_lista")], []),
     "mis_encuestas": ("Mis encuestas (responder y ver resultados)", "Encuestas", [("Mis encuestas", "mis_encuestas")],
                       ["mis_encuestas"]),
@@ -109,13 +122,15 @@ BUSCADORES = ("buscador_mociones", "buscador_informes", "buscador_actas_asamblea
 # Módulos agregados después de que las organizaciones guardaron su lista de habilitados: inicializar_accesos los
 # habilita en esas organizaciones (luego el superusuario de cada una los reparte por perfil).
 MODULOS_NUEVOS = BUSCADORES + ("mis_votaciones", "mi_votacion", "eventos_config", "eventos", "eventos_reportes",
-                                "mis_eventos", "mensajes", "mensajes_historial", "encuestas", "mis_encuestas")
+                                "mis_eventos", "mensajes", "mensajes_historial", "encuestas", "mis_encuestas",
+                                "calendario", "calendario_general", "calendario_organos", "notificaciones")
 # Módulos que antes tenía todo usuario sin asignárselo: inicializar_accesos los agrega a los perfiles y, como extra,
 # a los usuarios sin perfil de cada organización donde todavía nadie los tiene asignados (para que nadie los pierda).
-MODULOS_ANTES_LIBRES = ("mi_votacion",)
+# «notificaciones» es la bandeja personal: la primera vez se da a todos (luego el superusuario la quita a quien quiera)
+MODULOS_ANTES_LIBRES = ("mi_votacion", "notificaciones")
 # Claves que se dividieron: inicializar_accesos las cambia por las nuevas en perfiles, extras, cargos y organizaciones
 MODULOS_REEMPLAZADOS = {"buscadores": BUSCADORES}
-SECCIONES = ("Asamblea", "Organización", "Iglesias", "Eventos", "Mensajes", "Encuestas", "Buscar", "Reportes", "Administración")
+SECCIONES = ("Asamblea", "Organización", "Iglesias", "Eventos", "Calendario", "Mensajes", "Encuestas", "Buscar", "Reportes", "Administración")
 
 # Opciones que decide su propia regla (no se reparten): (texto, ruta, sección)
 MODULOS_PROPIOS = [
@@ -124,7 +139,11 @@ MODULOS_PROPIOS = [
     ("Eventos de mis órganos", "eventos_lista", "Eventos"),
     ("Mensajes a los inscritos de mis eventos", "mensaje_nuevo", "Mensajes"),
     ("Encuestas de mis órganos", "encuestas_lista", "Encuestas"),
+    ("Calendario de mis órganos (publicar)", "calendario_gestion", "Calendario"),
 ]
+# Calendario: la gestión y el detalle los deciden calendario.puede_gestionar / puede_ver
+RUTAS_CALENDARIO = {"calendario_actividad", "calendario_actividad_ics", "calendario_gestion", "calendario_crear",
+                    "calendario_editar", "calendario_eliminar"}
 # Gestión de eventos: la decide eventos.puede_gestionar (cargo en el órgano o módulo «eventos»), no el middleware
 RUTAS_EVENTOS = {"eventos_lista", "evento_crear", "evento_editar", "evento_detalle", "evento_eliminar", "evento_dashboard",
                  "evento_panel", "evento_panel_buscar", "evento_checkin", "evento_inscribir_panel", "evento_pantalla",
@@ -140,7 +159,8 @@ RUTAS_SUPERUSUARIO_ORG = {"datos_presbiterio", "usuarios_presbiterio", "usuarios
 
 RUTA_A_MODULO = {ruta: clave for clave, (_, _, _, rutas) in MODULOS.items() for ruta in rutas}
 # Rutas que necesitan un presbiterio en la sesión: el superusuario del sistema sin presbiterio va al selector
-RUTAS_CON_PRESBITERIO = set(RUTA_A_MODULO) | RUTAS_SUPERUSUARIO_ORG | RUTAS_EVENTOS | RUTAS_MENSAJES | RUTAS_ENCUESTAS
+RUTAS_CON_PRESBITERIO = (set(RUTA_A_MODULO) | RUTAS_SUPERUSUARIO_ORG | RUTAS_EVENTOS | RUTAS_MENSAJES | RUTAS_ENCUESTAS
+                         | RUTAS_CALENDARIO)
 
 
 def nombre(clave):

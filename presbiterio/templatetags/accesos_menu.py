@@ -25,7 +25,7 @@ def menu_usuario(context):
     secciones = {s: [] for s in accesos.SECCIONES}
 
     def agregar(seccion, texto, url):
-        if url:
+        if url and not any(i["url"] == url for i in secciones[seccion]):   # dos módulos pueden dar el mismo enlace
             secciones[seccion].append({"texto": texto, "url": url, "activo": request.path == url})
 
     # Asamblea vigente (abierta) del presbiterio: accesos directos
@@ -61,6 +61,8 @@ def menu_usuario(context):
             agregar("Mensajes", "Historial de mensajes", _url("mensajes_historial"))
     if not accesos.puede(request, "encuestas") and (reglas_acta.cargos_del_usuario(user) or accesos.puede(request, "asambleas")):
         agregar("Encuestas", "Encuestas", _url("encuestas_lista"))
+    if reglas_acta.cargos_del_usuario(user):   # el secretario o moderador publica en el calendario de su órgano
+        agregar("Calendario", "Publicar actividades", _url("calendario_gestion"))
     modera = reglas_consistorio.mis_moderaciones(user).exists()
     if modera:
         agregar("Iglesias", "Seguimiento del moderador", _url("mis_iglesias_moderadas"))
@@ -97,3 +99,46 @@ def url_pagina(context, numero):
 def paginas_cercanas(pagina):
     """Números de página para el paginador, con «…» donde hay saltos: 1 … 4 5 6 … 20."""
     return list(pagina.paginator.get_elided_page_range(pagina.number, on_each_side=1, on_ends=1))
+
+
+@register.simple_tag(takes_context=True)
+def notificaciones_menu(context, cantidad=6):
+    """{% notificaciones_menu as notif %}: {sin_leer, ultimas} para la campana del menú, o None sin el módulo.
+    Genera aquí los recordatorios del día (una vez por sesión y día)."""
+    request = context.get("request")
+    if not request or not request.user.is_authenticated or not request.session.get("presbiterio_id"):
+        return None
+    if not accesos.puede(request, "notificaciones"):
+        return None
+    from presbiterio import notificaciones
+    from presbiterio.models import Presbiterio
+    presbiterio = Presbiterio.objects.filter(pk=request.session["presbiterio_id"]).first()
+    if not presbiterio:
+        return None
+    notificaciones.generar_si_corresponde(request, presbiterio)
+    bandeja = notificaciones.bandeja(request.user, presbiterio)
+    ultimas = list(bandeja.filter(leida=False)[:cantidad])
+    for n in ultimas:
+        n.icono = notificaciones.ICONOS.get(n.tipo, "•")
+    return {"sin_leer": bandeja.filter(leida=False).count(), "ultimas": ultimas}
+
+
+@register.filter
+def hace(fecha):
+    """«hace un momento», «hace 5 min», «hace 3 h», «ayer», «hace 4 días» o la fecha (sin depender del idioma)."""
+    if not fecha:
+        return ""
+    from django.utils import timezone
+    segundos = (timezone.now() - fecha).total_seconds()
+    if segundos < 60:
+        return "hace un momento"
+    if segundos < 3600:
+        return f"hace {int(segundos // 60)} min"
+    if segundos < 86400:
+        return f"hace {int(segundos // 3600)} h"
+    dias = (timezone.localdate() - timezone.localtime(fecha).date()).days
+    if dias == 1:
+        return "ayer"
+    if dias < 7:
+        return f"hace {dias} días"
+    return timezone.localtime(fecha).strftime("%d/%m/%Y")

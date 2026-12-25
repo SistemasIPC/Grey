@@ -4180,7 +4180,7 @@ class BuscadoresAccesoTests(AccesosReales, EscenarioAsistentes):
         self.assertEqual(perfil.modulos, ["miembros", "buscadores"])            # sin --aplicar no cambia nada
         call_command("inicializar_accesos", "--aplicar", stdout=_io.StringIO())
         perfil.refresh_from_db()
-        self.assertEqual(perfil.modulos, ["miembros", *accesos.BUSCADORES, "mi_votacion"])
+        self.assertEqual(perfil.modulos, ["miembros", *accesos.BUSCADORES, "mi_votacion", "notificaciones"])
         self.assertEqual(accesos.habilitados(self.presb.id), {"miembros", *accesos.MODULOS_NUEVOS})
         self.assertEqual(set(AccesoCargo.objects.values_list("modulo", flat=True)), set(accesos.BUSCADORES))
 
@@ -4280,7 +4280,7 @@ class MiVotacionModuloTests(AccesosReales, EscenarioAsistentes):
         self.assertEqual(perfil.modulos, ["tablero"])                         # sin --aplicar no cambia
         call_command("inicializar_accesos", "--aplicar", stdout=_io.StringIO())
         perfil.refresh_from_db(); sin_perfil.refresh_from_db(); con_perfil.refresh_from_db()
-        self.assertEqual(perfil.modulos, ["tablero", "mi_votacion"])
+        self.assertEqual(perfil.modulos, ["tablero", "mi_votacion", "notificaciones"])
         self.assertIn("mi_votacion", sin_perfil.modulos_extra)
         self.assertNotIn("mi_votacion", con_perfil.modulos_extra or [])      # lo recibe por su perfil
         self.assertEqual(self.client.get(reverse("mi_votacion")).status_code, 200)
@@ -4872,7 +4872,8 @@ class MensajesAccesoTests(AccesosReales, EscenarioMensajes):
 
     def test_modulos_en_el_perfil(self):
         from . import accesos
-        self.assertEqual([c for c, _ in dict(accesos.por_seccion())["Mensajes"]], ["mensajes", "mensajes_historial"])
+        self.assertEqual([c for c, _ in dict(accesos.por_seccion())["Mensajes"]],
+                         ["mensajes", "mensajes_historial", "notificaciones"])
         perfil = PerfilUsuario.objects.create(presbiterio=self.presb, nombre="Comunicaciones",
                                               modulos=["mensajes", "mensajes_historial"])
         Usuario_presbiterio.objects.filter(usuario=self.luis.id_usuario).update(perfil=perfil)
@@ -5520,3 +5521,440 @@ class MediaPublicaTests(TestCase):
                      "presbiterios/AB12C/img/", "/etc/passwd", "presbiterios/AB12C/img\\..\\x", "presbiterios/../actas/a.pdf"):
             self.assertFalse(es_ruta_publica(ruta), ruta)
         self.assertTrue(es_ruta_publica("presbiterios/AB12C/img/eventos/evento_3.jpg"))
+
+
+# =========================================================
+#  CALENDARIO DE ACTIVIDADES
+# =========================================================
+from . import calendario as reglas_cal
+from .models import ActividadCalendario, PerfilUsuario
+
+ACT = ActividadCalendario
+
+
+class EscenarioCalendario(EscenarioEventos):
+    def setUp(self):
+        super().setUp()
+        self.hoy = reglas_cal.hoy()
+        self.mes = self.hoy.strftime("%Y-%m")
+        tipo = Tipo_organo.objects.create(organizacion=self.presb, codigo="CO", descripcion="Comité")
+        activo = Estado_organo.objects.get_or_create(codigo="AC", defaults={"descripcion": "Activo"})[0]
+        self.organo2 = Organo.objects.create(organizacion=self.presb, codigo="MI", descripcion="Comité de Misiones", id_tipo=tipo,
+                                             id_estado=activo)
+        self.secretario = Cargo_organo.objects.get_or_create(codigo="SE", defaults={"descripcion": "Secretario"})[0]
+        self.vocal_c = Cargo_organo.objects.get_or_create(codigo="VC", defaults={"descripcion": "Vocal"})[0]
+        vigente = {"fecha_inicio": datetime.date(2024, 1, 1), "fecha_fin": self.hoy + datetime.timedelta(days=300)}
+        Miembro_organo.objects.create(id_miembro=self.ana, id_organo=self.organo, id_cargo=self.secretario, **vigente)
+        Miembro_organo.objects.create(id_miembro=self.luis, id_organo=self.organo2, id_cargo=self.vocal_c, **vigente)
+        self.rut = self._miembro("Rut", "Gómez", self.anciano)   # sin órganos
+
+    def _act(self, titulo, organo=None, visibilidad=ACT.PUBLICA, invitados=(), **extra):
+        a = ACT.objects.create(organizacion=self.presb, organo=organo, titulo=titulo, visibilidad=visibilidad,
+                               fecha=extra.pop("fecha", self.hoy), creado_por=self.user, **extra)
+        a.organos_invitados.set(invitados)
+        return a
+
+    def _como(self, miembro_o_user, modulos=("calendario",), superusuario=False):
+        user = getattr(miembro_o_user, "id_usuario", miembro_o_user)
+        perfil = PerfilUsuario.objects.update_or_create(presbiterio=self.presb, nombre=f"P{user.id}",
+                                                        defaults={"modulos": list(modulos)})[0]
+        Usuario_presbiterio.objects.update_or_create(usuario=user, presbiterio=self.presb,
+                                                     defaults={"activo": True, "perfil": perfil, "superusuario": superusuario})
+        c = _Client()
+        c.force_login(user)
+        s = c.session; s["presbiterio_id"] = self.presb.id; s.save()
+        return c
+
+    def _titulos(self, cliente, **params):
+        r = cliente.get(reverse("calendario"), {"mes": self.mes, "vista": "lista", "asambleas": "0", **params})
+        self.assertEqual(r.status_code, 200)
+        return {e["titulo"] for e in r.context["lista"]}
+
+
+class CalendarioVisibilidadTests(AccesosReales, EscenarioCalendario):
+    def setUp(self):
+        super().setUp()
+        self._act("General pública")
+        self._act("General para Misiones", visibilidad=ACT.ORGANOS, invitados=[self.organo2])
+        self._act("General interna", visibilidad=ACT.INTERNA)
+        self._act("Educación pública", organo=self.organo)
+        self._act("Educación interna", organo=self.organo, visibilidad=ACT.INTERNA)
+        self._act("Educación con Misiones", organo=self.organo, visibilidad=ACT.ORGANOS, invitados=[self.organo2])
+
+    def test_miembro_sin_organos_ve_solo_publicas(self):
+        self.assertEqual(self._titulos(self._como(self.rut)), {"General pública", "Educación pública"})
+
+    def test_miembro_de_un_organo_invitado(self):
+        self.assertEqual(self._titulos(self._como(self.luis)),
+                         {"General pública", "General para Misiones", "Educación pública", "Educación con Misiones"})
+
+    def test_organo_dueno_ve_sus_internas(self):
+        self.assertEqual(self._titulos(self._como(self.ana)),
+                         {"General pública", "Educación pública", "Educación interna", "Educación con Misiones"})
+
+    def test_quien_gestiona_el_general_ve_sus_internas(self):
+        c = self._como(self.rut, modulos=("calendario", "calendario_general"))
+        self.assertIn("General interna", self._titulos(c))
+        self.assertNotIn("Educación interna", self._titulos(c))
+
+    def test_superusuario_de_la_organizacion_ve_todo(self):
+        self.assertEqual(len(self._titulos(self._como(self.user, modulos=(), superusuario=True))), 6)
+
+    def test_filtro_por_calendario(self):
+        c = self._como(self.luis)
+        self.assertEqual(self._titulos(c, calendario="general"), {"General pública", "General para Misiones"})
+        self.assertEqual(self._titulos(c, calendario=str(self.organo.id)), {"Educación pública", "Educación con Misiones"})
+
+    def test_detalle_de_actividad_no_publicada_para_el_usuario(self):
+        interna = ACT.objects.get(titulo="General interna")
+        c = self._como(self.rut)
+        self.assertEqual(c.get(reverse("calendario_actividad", args=[interna.id])).status_code, 403)
+        self.assertEqual(c.get(reverse("calendario_actividad_ics", args=[interna.id])).status_code, 403)
+        publica = ACT.objects.get(titulo="General pública")
+        self.assertEqual(c.get(reverse("calendario_actividad", args=[publica.id])).status_code, 200)
+
+    def test_sin_modulo_no_ve_el_calendario(self):
+        c = self._como(self.rut, modulos=("mis_eventos",))
+        self.assertEqual(c.get(reverse("calendario")).status_code, 403)
+
+    def test_otra_organizacion_da_404(self):
+        otra = ACT.objects.create(organizacion=self.ajeno.organizacion, titulo="Ajena", fecha=self.hoy)
+        c = self._como(self.user, modulos=(), superusuario=True)
+        self.assertEqual(c.get(reverse("calendario_actividad", args=[otra.id])).status_code, 404)
+
+
+class CalendarioGestionTests(AccesosReales, EscenarioCalendario):
+    def _datos(self, **extra):
+        datos = {"calendario": str(self.organo.id), "titulo": "Reunión mensual", "categoria": "R", "descripcion": "",
+                 "fecha": self.hoy.isoformat(), "fecha_fin": "", "hora_inicio": "18:00", "hora_fin": "20:00",
+                 "lugar": "Salón 2", "enlace": "", "visibilidad": "P", "repetir": "", "repetir_hasta": ""}
+        datos.update(extra)
+        return datos
+
+    def test_secretario_publica_en_su_organo_sin_modulo(self):
+        c = self._como(self.ana, modulos=())
+        self.assertEqual(c.get(reverse("calendario_gestion")).status_code, 200)
+        r = c.post(reverse("calendario_crear"), self._datos())
+        a = ACT.objects.get()
+        self.assertRedirects(r, reverse("calendario_actividad", args=[a.id]))
+        self.assertEqual((a.organo, a.creado_por, a.organizacion), (self.organo, self.ana.id_usuario, self.presb))
+
+    def test_secretario_no_publica_en_el_general_ni_en_otro_organo(self):
+        c = self._como(self.ana, modulos=())
+        for cal in ("general", str(self.organo2.id)):
+            r = c.post(reverse("calendario_crear"), self._datos(calendario=cal))
+            self.assertIn("calendario", r.context["form"].errors)
+        self.assertFalse(ACT.objects.exists())
+
+    def test_sin_calendarios_no_gestiona(self):
+        c = self._como(self.rut)
+        self.assertEqual(c.get(reverse("calendario_gestion")).status_code, 403)
+        self.assertEqual(c.get(reverse("calendario_crear")).status_code, 403)
+
+    def test_no_edita_ni_elimina_actividades_ajenas(self):
+        general = self._act("General")
+        c = self._como(self.ana, modulos=("calendario",))
+        self.assertEqual(c.get(reverse("calendario_editar", args=[general.id])).status_code, 403)
+        self.assertEqual(c.post(reverse("calendario_eliminar", args=[general.id])).status_code, 403)
+        self.assertTrue(ACT.objects.filter(pk=general.pk).exists())
+
+    def test_administrador_publica_en_el_general_para_ciertos_organos(self):
+        c = self._como(self.rut, modulos=("calendario", "calendario_general"))
+        r = c.post(reverse("calendario_crear"), self._datos(calendario="general", visibilidad="O"))
+        self.assertIn("organos_invitados", r.context["form"].errors)
+        c.post(reverse("calendario_crear"), self._datos(calendario="general", visibilidad="O",
+                                                         organos_invitados=[self.organo2.id]))
+        a = ACT.objects.get()
+        self.assertIsNone(a.organo)
+        self.assertEqual(list(a.organos_invitados.all()), [self.organo2])
+        self.assertIn("Reunión mensual", self._titulos(self._como(self.luis)))
+        otro = self._miembro("Ivo", "Mora", self.anciano)   # sin órganos: no la ve (Rut sí, porque la publicó)
+        self.assertNotIn("Reunión mensual", self._titulos(self._como(otro)))
+
+    def test_calendario_de_todos_los_organos(self):
+        c = self._como(self.rut, modulos=("calendario_organos",))
+        c.post(reverse("calendario_crear"), self._datos(calendario=str(self.organo2.id)))
+        self.assertEqual(ACT.objects.get().organo, self.organo2)
+
+    def test_repetir_cada_semana_y_eliminar_las_siguientes(self):
+        c = self._como(self.ana, modulos=("calendario",))
+        hasta = self.hoy + datetime.timedelta(days=21)
+        c.post(reverse("calendario_crear"), self._datos(repetir="S", repetir_hasta=hasta.isoformat()))
+        serie = list(ACT.objects.order_by("fecha"))
+        self.assertEqual(len(serie), 4)
+        self.assertEqual(len({a.serie for a in serie}), 1)
+        self.assertEqual([a.fecha for a in serie], [self.hoy + datetime.timedelta(days=7 * i) for i in range(4)])
+        # Editar la segunda y aplicar a las siguientes (no cambia las fechas ni las anteriores)
+        datos = self._datos(titulo="Reunión renovada", aplicar_siguientes="on", fecha=serie[1].fecha.isoformat())
+        datos.pop("calendario")
+        c.post(reverse("calendario_editar", args=[serie[1].id]), datos)
+        self.assertEqual([a.titulo for a in ACT.objects.order_by("fecha")],
+                         ["Reunión mensual", "Reunión renovada", "Reunión renovada", "Reunión renovada"])
+        r = c.post(reverse("calendario_eliminar", args=[serie[1].id]), {"alcance": "siguientes"})
+        self.assertEqual(list(ACT.objects.values_list("id", flat=True)), [serie[0].id])
+        self.assertRedirects(r, reverse("calendario") + f"?mes={serie[1].fecha:%Y-%m}", fetch_redirect_response=False)
+
+    def test_validaciones_de_fechas_y_horas(self):
+        c = self._como(self.ana, modulos=())
+        r = c.post(reverse("calendario_crear"), self._datos(fecha_fin=(self.hoy - datetime.timedelta(days=1)).isoformat()))
+        self.assertIn("fecha_fin", r.context["form"].errors)
+        r = c.post(reverse("calendario_crear"), self._datos(hora_inicio="20:00", hora_fin="18:00"))
+        self.assertIn("hora_fin", r.context["form"].errors)
+        r = c.post(reverse("calendario_crear"), self._datos(repetir="M"))
+        self.assertIn("repetir_hasta", r.context["form"].errors)
+        self.assertFalse(ACT.objects.exists())
+
+    def test_aviso_por_mensaje_a_los_miembros_del_organo(self):
+        a = self._act("Ensayo", organo=self.organo, lugar="Templo")
+        c = self._como(self.ana, modulos=())
+        url = c.get(reverse("calendario_actividad", args=[a.id])).context["url_mensaje"]
+        self.assertIn("procedencia=O", url)
+        self.assertIn(f"organo={self.organo.id}", url)
+
+    def test_menu_del_secretario(self):
+        c = self._como(self.ana, modulos=())
+        html = c.get(reverse("calendario_gestion")).content.decode()
+        self.assertIn("Publicar actividades", html)
+
+
+class CalendarioReglasTests(EscenarioCalendario):
+    def test_cuadricula_de_mes_desde_el_lunes_y_actividad_de_varios_dias(self):
+        primero = datetime.date(2026, 12, 1)    # martes
+        desde, hasta = reglas_cal.rango_mes(primero)
+        self.assertEqual((desde, hasta), (datetime.date(2026, 11, 30), datetime.date(2027, 1, 3)))
+        a = self._act("Retiro", fecha=datetime.date(2026, 12, 30), fecha_fin=datetime.date(2027, 1, 2))
+        semanas = reglas_cal.cuadricula(primero, [reglas_cal.elemento_actividad(a)])
+        dias_con = [d["fecha"] for s in semanas for d in s if d["elementos"]]
+        self.assertEqual(dias_con, [datetime.date(2026, 12, 30) + datetime.timedelta(days=i) for i in range(4)])
+
+    def test_repeticion_mensual_al_final_del_mes(self):
+        fechas = reglas_cal.fechas_repeticion(datetime.date(2027, 1, 31), "M", datetime.date(2027, 4, 30))
+        self.assertEqual(fechas, [datetime.date(2027, 1, 31), datetime.date(2027, 2, 28), datetime.date(2027, 3, 31),
+                                  datetime.date(2027, 4, 30)])
+        with self.assertRaises(ValidationError):
+            reglas_cal.fechas_repeticion(datetime.date(2027, 1, 1), "S", datetime.date(2029, 1, 1))
+
+    def test_ics_valido(self):
+        a = self._act("Culto, cena y oración; todos", lugar="Templo central", descripcion="Línea 1\nLínea 2 " + "x" * 120,
+                      fecha=datetime.date(2027, 1, 10))
+        r = self.client.get(reverse("calendario_actividad_ics", args=[a.id]))
+        self.assertEqual(r["Content-Type"], "text/calendar; charset=utf-8")
+        texto = r.content.decode()
+        self.assertIn("SUMMARY:Culto\\, cena y oración\\; todos", texto)
+        self.assertIn("DTSTART;VALUE=DATE:20270110", texto)
+        self.assertIn("DTEND;VALUE=DATE:20270111", texto)
+        self.assertTrue(all(len(l.encode()) <= 75 for l in texto.split("\r\n")))
+        con_hora = self._act("Junta", fecha=datetime.date(2027, 1, 10), hora_inicio=datetime.time(19), hora_fin=datetime.time(21))
+        texto = reglas_cal.ics([con_hora])
+        self.assertIn("DTSTART:20270111T000000Z", texto)   # 19:00 en Bogotá (UTC-5)
+        self.assertIn("DTEND:20270111T020000Z", texto)
+
+    def test_mes_ics_y_asambleas_y_eventos_en_el_calendario(self):
+        self._act("Ensayo del coro")
+        evento = self._evento(inicio=0, fin=0, activo=True)
+        r = self.client.get(reverse("calendario"), {"mes": self.mes, "vista": "lista"})
+        tipos = {(e["tipo"], e["titulo"]) for e in r.context["lista"]}
+        self.assertIn(("evento", evento.nombre), tipos)
+        self.assertIn(("actividad", "Ensayo del coro"), tipos)
+        r = self.client.get(reverse("calendario"), {"mes": self.mes, "vista": "mes"})
+        self.assertContains(r, "Ensayo del coro")
+        r = self.client.get(reverse("calendario_ics_mes"), {"mes": self.mes})
+        self.assertIn("SUMMARY:Ensayo del coro", r.content.decode())
+
+    def test_proximas_actividades_para_la_pagina_de_inicio(self):
+        self._act("Mañana", fecha=self.hoy + datetime.timedelta(days=1))
+        self._act("Cancelada", fecha=self.hoy + datetime.timedelta(days=1), cancelada=True)
+        self._act("Lejana", fecha=self.hoy + datetime.timedelta(days=90))
+        from django.template import Context, Template
+        request = self.client.get(reverse("calendario")).wsgi_request
+        html = Template("{% load calendario_tags %}{% proximas_actividades %}").render(Context({"request": request}))
+        self.assertIn("Mañana", html)
+        self.assertNotIn("Cancelada", html)
+        self.assertNotIn("Lejana", html)
+
+
+# =========================================================
+#  NOTIFICACIONES
+# =========================================================
+from unittest import mock as _mock_notif
+from . import mensajes as reglas_msj_n
+from . import notificaciones as reglas_notif
+from .models import ConfiPresbiterio, Mensaje, MensajeDestinatario, Notificacion
+
+NOT = Notificacion
+
+
+class EscenarioNotificaciones(EscenarioCalendario):
+    def setUp(self):
+        super().setUp()
+        for m in (self.ana, self.luis, self.rut):     # como en producción: cada miembro vinculado a su organización
+            Usuario_presbiterio.objects.get_or_create(usuario=m.id_usuario, presbiterio=self.presb, defaults={"activo": True})
+
+    def _config(self, dias):
+        ConfiPresbiterio.objects.update_or_create(presbiterio=self.presb, defaults={
+            "dias_recordatorio": dias, "fecha_reporte": datetime.date(self.hoy.year, 12, 31)})
+
+    def _mensaje(self, canal=Mensaje.CORREO, miembros=None):
+        miembros = miembros or [self.luis, self.rut]
+        filas = [{"miembro": m, "inscripcion": None, "nombre": m.nombre, "apellido": m.apellido,
+                  "correo": m.id_usuario.email or "x@x.co", "celular": "3001234567"} for m in miembros]
+        return reglas_msj_n.crear(self.presb, self.user, {"canal": canal, "procedencia": Mensaje.GENERAL,
+                                                         "asunto": "Hola {nombre}", "cuerpo": "Querido {nombre_completo}: reunión."},
+                                  filas)
+
+    def _request(self, cliente):
+        """Una petición del usuario que no dibuja la campana (la campana ya generaría los recordatorios)."""
+        return cliente.get(reverse("notificaciones_leer_todas")).wsgi_request
+
+
+class NotificacionesMensajesTests(EscenarioNotificaciones):
+    def test_el_correo_enviado_queda_en_la_bandeja_personalizado(self):
+        m = self._mensaje()
+        reglas_msj_n.despachar(m)
+        n = NOT.objects.get(usuario=self.luis.id_usuario)
+        self.assertEqual((n.tipo, n.titulo, n.mensaje), (NOT.CORREO, "Hola Luis", m))
+        self.assertIn(f"Querido {self.luis.nombre} {self.luis.apellido}", n.texto)
+        self.assertEqual(NOT.objects.filter(mensaje=m).count(), 2)
+        reglas_notif.desde_mensaje(m)                 # no duplica
+        self.assertEqual(NOT.objects.filter(mensaje=m).count(), 2)
+
+    def test_el_whatsapp_tambien_queda_en_la_bandeja(self):
+        m = self._mensaje(canal=Mensaje.WHATSAPP, miembros=[self.luis])
+        reglas_msj_n.despachar(m)
+        self.assertEqual(NOT.objects.get(usuario=self.luis.id_usuario).tipo, NOT.WHATSAPP)
+
+    def test_un_error_en_las_notificaciones_no_impide_el_envio(self):
+        m = self._mensaje(miembros=[self.luis])
+        with _mock_notif.patch("presbiterio.notificaciones.desde_mensaje", side_effect=RuntimeError("falla")):
+            reglas_msj_n.despachar(m)
+        m.refresh_from_db()
+        self.assertEqual(m.estado, Mensaje.ENVIADO)
+
+    def test_el_mensaje_programado_no_notifica_antes_de_enviarse(self):
+        self._mensaje(miembros=[self.luis])           # creado, sin despachar
+        self.assertFalse(NOT.objects.exists())
+
+
+class NotificacionesInternasTests(EscenarioNotificaciones):
+    def test_escribir_leer_y_responder(self):
+        ana = self._como(self.ana, modulos=())
+        r = ana.post(reverse("notificacion_nueva"), {"para": [self.luis.id_usuario_id, self.rut.id_usuario_id],
+                                                      "titulo": "Ensayo", "texto": "Nos vemos el sábado."})
+        self.assertRedirects(r, reverse("notificaciones_enviadas"))
+        n = NOT.objects.get(usuario=self.luis.id_usuario)
+        self.assertEqual((n.tipo, n.remitente, n.leida), (NOT.INTERNO, self.ana.id_usuario, False))
+        luis = self._como(self.luis, modulos=())
+        self.assertContains(luis.get(reverse("notificacion_detalle", args=[n.id])), "Nos vemos el sábado.")
+        n.refresh_from_db()
+        self.assertTrue(n.leida)
+        luis.post(reverse("notificacion_responder", args=[n.id]),
+                  {"para": self.ana.id_usuario_id, "titulo": "Re: Ensayo", "texto": "Allí estaré."})
+        respuesta = NOT.objects.get(usuario=self.ana.id_usuario)
+        self.assertEqual((respuesta.respuesta_a, respuesta.remitente), (n, self.luis.id_usuario))
+        enviados = ana.get(reverse("notificaciones_enviadas"))
+        self.assertContains(enviados, "Leído por 1 de 2")
+
+    def test_copia_por_correo(self):
+        from django.core import mail
+        self.luis.id_usuario.email = "luis@ejemplo.co"; self.luis.id_usuario.save()
+        reglas_notif.enviar_interno(self.presb, self.ana.id_usuario, [self.luis.id_usuario_id], "Aviso", "Texto", copia_correo=True)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["luis@ejemplo.co"])
+
+    def test_no_se_ve_la_notificacion_de_otro(self):
+        n = NOT.objects.create(organizacion=self.presb, usuario=self.luis.id_usuario, tipo=NOT.INTERNO, titulo="Privada")
+        rut = self._como(self.rut, modulos=())
+        self.assertEqual(rut.get(reverse("notificacion_detalle", args=[n.id])).status_code, 404)
+        self.assertEqual(rut.post(reverse("notificacion_eliminar", args=[n.id])).status_code, 404)
+
+    def test_no_se_escribe_a_usuarios_de_otra_organizacion_ni_a_uno_mismo(self):
+        creadas, _ = reglas_notif.enviar_interno(self.presb, self.ana.id_usuario,
+                                                 [self.ajeno.id_usuario_id, self.ana.id_usuario_id], "X", "Y")
+        self.assertEqual(creadas, [])
+
+    def test_marcar_todas_como_leidas(self):
+        for i in range(3):
+            NOT.objects.create(organizacion=self.presb, usuario=self.user, tipo=NOT.SISTEMA, titulo=f"N{i}")
+        self.client.post(reverse("notificaciones_leer_todas"))
+        self.assertFalse(NOT.objects.filter(usuario=self.user, leida=False).exists())
+
+
+class NotificacionesRecordatoriosTests(AccesosReales, EscenarioNotificaciones):
+    def setUp(self):
+        super().setUp()
+        self._config("3,1")
+
+    def _generar(self, cliente, hoy):
+        return reglas_notif.generar_recordatorios(self._request(cliente), self.presb, hoy=hoy)
+
+    def test_dias_configurables_y_sin_duplicados(self):
+        a = self._act("Retiro", fecha=self.hoy + datetime.timedelta(days=5))
+        c = self._como(self.luis, modulos=("calendario", "notificaciones"))
+        self.assertEqual(self._generar(c, self.hoy), 0)                                   # faltan 5: aún no
+        self.assertEqual(self._generar(c, a.fecha - datetime.timedelta(days=2)), 1)       # faltan 2: el de 3 días
+        self.assertEqual(self._generar(c, a.fecha - datetime.timedelta(days=2)), 0)       # no se repite
+        self.assertEqual(self._generar(c, a.fecha - datetime.timedelta(days=1)), 1)       # el de 1 día
+        n = NOT.objects.filter(usuario=self.luis.id_usuario).order_by("-id").first()
+        self.assertEqual((n.tipo, n.titulo), (NOT.RECORDATORIO, "Retiro: mañana"))
+        self.assertEqual(n.url, reverse("calendario_actividad", args=[a.id]))
+
+    def test_la_actividad_define_sus_dias_o_no_recordar(self):
+        self._act("Plazo", fecha=self.hoy + datetime.timedelta(days=7), dias_recordatorio="7")
+        self._act("Sin aviso", fecha=self.hoy + datetime.timedelta(days=1), dias_recordatorio="no")
+        self._act("Cancelada", fecha=self.hoy + datetime.timedelta(days=1), cancelada=True)
+        c = self._como(self.luis, modulos=("calendario", "notificaciones"))
+        self._generar(c, self.hoy)
+        self.assertEqual([n.titulo for n in NOT.objects.filter(usuario=self.luis.id_usuario)], ["Plazo: en 7 días (" +
+                         (self.hoy + datetime.timedelta(days=7)).strftime("%d/%m/%Y") + ")"])
+
+    def test_solo_actividades_que_el_usuario_puede_ver(self):
+        self._act("Interna de Educación", organo=self.organo, visibilidad=ACT.INTERNA, fecha=self.hoy)
+        rut = self._como(self.rut, modulos=("calendario", "notificaciones"))
+        self.assertEqual(self._generar(rut, self.hoy), 0)
+        ana = self._como(self.ana, modulos=("calendario", "notificaciones"))
+        self.assertEqual(self._generar(ana, self.hoy), 1)
+
+    def test_eventos_inscritos(self):
+        evento = self._evento(inicio=1, fin=1, activo=True)
+        InscripcionEvento.objects.create(evento=evento, miembro=self.luis, identificacion=self.luis.identificacion,
+                                         nombre=self.luis.nombre, apellido=self.luis.apellido)
+        c = self._como(self.luis, modulos=("notificaciones",))
+        self.assertEqual(self._generar(c, self.hoy), 1)
+        self.assertTrue(NOT.objects.get(usuario=self.luis.id_usuario).titulo.startswith(f"Evento {evento.nombre}"))
+
+    def test_sin_dias_configurados_no_hay_recordatorios(self):
+        ConfiPresbiterio.objects.filter(presbiterio=self.presb).update(dias_recordatorio="")
+        self._act("Mañana", fecha=self.hoy + datetime.timedelta(days=1))
+        c = self._como(self.luis, modulos=("calendario", "notificaciones"))
+        self.assertEqual(self._generar(c, self.hoy), 0)
+
+    def test_validar_dias(self):
+        self.assertEqual(reglas_notif.validar_dias("1, 7,7"), "7,1")
+        self.assertEqual(reglas_notif.validar_dias(""), "")
+        for malo in ("x", "90", "-1"):
+            with self.assertRaises(ValidationError):
+                reglas_notif.validar_dias(malo)
+        self.assertEqual(reglas_notif.umbral(self.hoy, [3, 1], self.hoy), 1)
+        self.assertIsNone(reglas_notif.umbral(self.hoy - datetime.timedelta(days=1), [3, 1], self.hoy))
+
+
+class NotificacionesCampanaTests(AccesosReales, EscenarioNotificaciones):
+    def test_campana_con_contador_y_sin_modulo_no_aparece(self):
+        NOT.objects.create(organizacion=self.presb, usuario=self.luis.id_usuario, tipo=NOT.INTERNO, titulo="Hola")
+        c = self._como(self.luis, modulos=("notificaciones", "calendario"))
+        html = c.get(reverse("calendario")).content.decode()
+        self.assertIn('class="contador">1<', html)
+        c = self._como(self.luis, modulos=("calendario",))
+        html = c.get(reverse("calendario")).content.decode()
+        self.assertNotIn("dropdown campana", html)
+        self.assertEqual(c.get(reverse("notificaciones")).status_code, 403)
+
+    def test_la_campana_genera_los_recordatorios_una_vez_al_dia(self):
+        self._act("Hoy", fecha=self.hoy)
+        self._config("0")
+        c = self._como(self.luis, modulos=("notificaciones", "calendario"))
+        c.get(reverse("calendario"))
+        self.assertEqual(NOT.objects.filter(usuario=self.luis.id_usuario, tipo=NOT.RECORDATORIO).count(), 1)
+        with _mock_notif.patch("presbiterio.notificaciones.generar_recordatorios") as generar:
+            c.get(reverse("calendario"))
+            generar.assert_not_called()

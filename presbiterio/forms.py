@@ -698,7 +698,7 @@ class ConfiPresbiterioForm(forms.ModelForm):
                   "tipo_votacion_postulacion", "voto_limitado", "imagen_banner_presbiterio", "altura_banner", "logo_presbiterio",
                   "registros_por_pagina", "remitente_nombre", "correo_respuesta", "indicativo_whatsapp",
                   "aviso_inscripcion_correo", "aviso_inscripcion_whatsapp", "aviso_evento_asunto", "aviso_evento_texto",
-                  "aviso_asamblea_asunto", "aviso_asamblea_texto"]
+                  "aviso_asamblea_asunto", "aviso_asamblea_texto", "dias_recordatorio"]
         labels = {
             "fecha_reporte": "Fecha límite del reporte estadístico anual",
             "cantidad_anios": "Años que se muestran en las estadísticas",
@@ -718,6 +718,7 @@ class ConfiPresbiterioForm(forms.ModelForm):
             "aviso_evento_texto": "Texto (eventos)",
             "aviso_asamblea_asunto": "Asunto (asambleas)",
             "aviso_asamblea_texto": "Texto (asambleas)",
+            "dias_recordatorio": "Recordar con estos días de anticipación",
         }
         help_texts = {
             "remitente_nombre": "Así aparece quien envía. Vacío: el nombre de la organización.",
@@ -726,6 +727,9 @@ class ConfiPresbiterioForm(forms.ModelForm):
             "periodo_miembros_organo": "Duración de un período de servicio. Se usa para sugerir la fecha de fin "
                                        "al registrar un miembro en un órgano.",
             "voto_limitado": "Cuántos candidatos puede elegir cada votante. Solo aplica al voto limitado.",
+            "dias_recordatorio": "Días antes, separados por coma (p. ej. 7,1; 0 es el mismo día). Se usan para las "
+                                 "actividades del calendario, los eventos en que la persona está inscrita y las "
+                                 "asambleas en que es asistente. Vacío: no se envían recordatorios.",
             "imagen_banner_presbiterio": "Se muestra en la página de registro de usuarios del presbiterio. "
                                          "JPG, PNG o WebP, máximo 3 MB.",
         }
@@ -754,6 +758,10 @@ class ConfiPresbiterioForm(forms.ModelForm):
                                                       "{evento}, {codigo}, {fecha}, {horario}, {lugar}, {enlace}, {organizacion}.")
         self.fields["aviso_asamblea_texto"].help_text = ("Vacío: el texto predeterminado. Variables: {nombre}, {asamblea}, "
                                                         "{dias}, {fecha}, {organizacion}.")
+
+    def clean_dias_recordatorio(self):
+        from . import notificaciones
+        return notificaciones.validar_dias(self.cleaned_data.get("dias_recordatorio"))
 
     def clean_indicativo_whatsapp(self):
         valor = (self.cleaned_data.get("indicativo_whatsapp") or "").strip().lstrip("+")
@@ -1427,3 +1435,83 @@ class EncuestaForm(forms.ModelForm):
             self.add_error(None, "No se pudieron leer las preguntas. Vuelva a intentarlo.")
             d["preguntas"] = []
         return d
+
+
+# =========================================================
+#  CALENDARIO
+# =========================================================
+from .models import ActividadCalendario
+
+
+class ActividadCalendarioForm(forms.ModelForm):
+    """Actividad de un calendario. 'calendario' es «general» o el id de un órgano que el usuario gestiona."""
+    calendario = forms.ChoiceField(label="Calendario")
+    repetir = forms.ChoiceField(label="Repetir", required=False)
+    repetir_hasta = forms.DateField(label="Repetir hasta", required=False, widget=_FECHA())
+    aplicar_siguientes = forms.BooleanField(
+        label="Aplicar también a las siguientes actividades de esta serie", required=False,
+        help_text="Copia título, descripción, categoría, lugar, enlace, horas, visibilidad y estado (no las fechas).")
+
+    class Meta:
+        model = ActividadCalendario
+        fields = ["titulo", "categoria", "descripcion", "fecha", "fecha_fin", "hora_inicio", "hora_fin", "lugar", "enlace",
+                  "visibilidad", "organos_invitados", "dias_recordatorio", "cancelada"]
+        widgets = {"descripcion": forms.Textarea(attrs={"rows": 3}), "fecha": _FECHA(), "fecha_fin": _FECHA(),
+                   "hora_inicio": _HORA(), "hora_fin": _HORA(), "organos_invitados": forms.CheckboxSelectMultiple,
+                   "visibilidad": forms.RadioSelect}
+        labels = {"cancelada": "Actividad cancelada (se sigue mostrando, tachada)"}
+        help_texts = {"dias_recordatorio": "Días antes en que se avisa en las notificaciones (p. ej. 7,1). "
+                                           "Vacío: los de la organización; escriba «no» para no recordarla."}
+
+    def __init__(self, *args, calendarios=(), organos=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from . import calendario as reglas
+        self.fields["calendario"].choices = list(calendarios)
+        self.fields["repetir"].choices = reglas.FRECUENCIAS
+        self.fields["organos_invitados"].queryset = organos if organos is not None else Organo.objects.none()
+        self.fields["organos_invitados"].required = False
+        self.fields["hora_inicio"].help_text = "Vacía: actividad de todo el día."
+        self.fields["titulo"].widget.attrs.update({"placeholder": "Ej.: Reunión ordinaria del comité", "autofocus": True})
+        self.fields["lugar"].widget.attrs["placeholder"] = "Templo central, salón 2…"
+        self.fields["enlace"].widget.attrs["placeholder"] = "https://…"
+        if self.instance.pk:
+            self.fields["calendario"].disabled = True
+            self.initial["calendario"] = reglas.GENERAL if self.instance.organo_id is None else str(self.instance.organo_id)
+            del self.fields["repetir"], self.fields["repetir_hasta"]
+            if not self.instance.serie:
+                del self.fields["aplicar_siguientes"]
+        else:
+            del self.fields["aplicar_siguientes"], self.fields["cancelada"]
+            if len(calendarios) == 1:
+                self.initial["calendario"] = calendarios[0][0]
+
+    def clean_dias_recordatorio(self):
+        valor = (self.cleaned_data.get("dias_recordatorio") or "").strip()
+        if valor.lower() == "no":
+            return "no"
+        from . import notificaciones
+        return notificaciones.validar_dias(valor)
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("repetir") and not datos.get("repetir_hasta"):
+            self.add_error("repetir_hasta", "Indique hasta qué fecha se repite.")
+        if datos.get("repetir") and datos.get("fecha_fin") and datos.get("fecha") and datos["fecha_fin"] != datos["fecha"]:
+            self.add_error("repetir", "Una actividad de varios días no se puede repetir.")
+        return datos
+
+
+# =========================================================
+#  NOTIFICACIONES: mensaje interno
+# =========================================================
+class MensajeInternoForm(forms.Form):
+    para = forms.MultipleChoiceField(label="Para", widget=forms.SelectMultiple(attrs={"size": 8}),
+                                     error_messages={"required": "Elija al menos un destinatario."})
+    titulo = forms.CharField(label="Asunto", max_length=200)
+    texto = forms.CharField(label="Mensaje", widget=forms.Textarea(attrs={"rows": 6}), max_length=5000)
+    copia_correo = forms.BooleanField(label="Enviar también una copia a su correo", required=False,
+                                      help_text="Si responden el correo, la respuesta le llega a su dirección.")
+
+    def __init__(self, *args, opciones=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["para"].choices = [(str(i), n) for i, n in opciones]

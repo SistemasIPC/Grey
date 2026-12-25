@@ -281,6 +281,8 @@ def despachar(mensaje, request=None):
     resultado = enviar_correos(mensaje, request) if mensaje.usa_correo else (0, 0)
     mensaje.estado, mensaje.enviado_en = Mensaje.ENVIADO, timezone.now()
     mensaje.save(update_fields=["estado", "enviado_en"])
+    from . import notificaciones                  # copia en la bandeja de cada destinatario con usuario
+    notificaciones.copiar_seguro(mensaje, request)
     return resultado
 
 

@@ -86,6 +86,13 @@
     </fieldset>
 
     <fieldset>
+      <legend>Notificaciones y recordatorios</legend>
+      <div class="campo">{{ form.dias_recordatorio.label_tag }} {{ form.dias_recordatorio }}
+        <span class="nota">{{ form.dias_recordatorio.help_text }}</span>
+        {% for e in form.dias_recordatorio.errors %}<span class="error">{{ e }}</span>{% endfor %}</div>
+    </fieldset>
+
+    <fieldset>
       <legend>Página de registro de usuarios</legend>
       {% if form.instance.imagen_banner_presbiterio %}
         <img src="{{ form.instance.imagen_banner_presbiterio.url }}" alt="Banner actual"

@@ -1,0 +1,36 @@
+{% extends 'presbiterio/principal.html' %}
+{% load eventos_tags accesos_menu %}
+{% block content %}
+{% include 'presbiterio/calendario/_estilos.html' %}
+{% tiene_modulo 'calendario' as ve_calendario %}
+<div class="as">
+  <div class="as-barra"><a href="{% if ve_calendario %}{% url 'calendario' %}{% else %}{% url 'menu_principal_presbiterio' %}{% endif %}">&#x1F860; {% if ve_calendario %}Calendario{% else %}Menú principal{% endif %}</a></div>
+  <div class="as-cab"><div><h1>Publicar actividades</h1><div class="sub">Calendarios que usted gestiona: {% for v, t in calendarios %}{{ t }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div></div>
+    <a class="as-btn primario" href="{% url 'calendario_crear' %}">+ Nueva actividad</a></div>
+  <nav class="ev-nav">
+    <a href="?{% if f.calendario %}calendario={{ f.calendario }}&{% endif %}{% if f.q %}q={{ f.q|urlencode }}{% endif %}" class="{% if ver == 'proximas' %}actual{% endif %}">Próximas</a>
+    <a href="?ver=pasadas{% if f.calendario %}&calendario={{ f.calendario }}{% endif %}{% if f.q %}&q={{ f.q|urlencode }}{% endif %}" class="{% if ver == 'pasadas' %}actual{% endif %}">Pasadas</a>
+    <a href="?ver=todas{% if f.calendario %}&calendario={{ f.calendario }}{% endif %}{% if f.q %}&q={{ f.q|urlencode }}{% endif %}" class="{% if ver == 'todas' %}actual{% endif %}">Todas</a></nav>
+  <form method="get" class="as-filtros"><input type="hidden" name="ver" value="{{ ver }}">
+    <label class="texto">Buscar<input type="search" name="q" value="{{ f.q }}" placeholder="Título, lugar o descripción"></label>
+    {% if calendarios|length > 1 %}<label>Calendario<select name="calendario"><option value="">Todos</option>
+      {% for v, t in calendarios %}<option value="{{ v }}" {% if f.calendario == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>{% endif %}
+    <button class="as-btn primario" type="submit">Filtrar</button></form>
+  <div class="as-lista">
+  {% for a in pagina %}
+    <div class="as-item {% if a.cancelada %}cerrada{% endif %}" style="border-left:4px solid {{ a.color }}">
+      <div class="ev-portada" style="background:{{ a.color }}1a;color:{{ a.color }};flex-direction:column;font-size:12px;line-height:1.1"><b style="font-size:19px">{{ a.fecha|date:"d" }}</b>{{ a.fecha|date:"m/Y" }}</div>
+      <div><a class="as-titulo" href="{% url 'calendario_actividad' a.id %}" {% if a.cancelada %}style="text-decoration:line-through"{% endif %}>{{ a.titulo }}</a>
+        <div class="as-meta"><span><i class="cal-color" style="--c:{{ a.color }}"></i>{{ a.calendario_nombre }}</span><span>{{ a.get_categoria_display }}</span>
+          <span>📅 {{ a.fecha|dia_corto }}{% if a.fecha_fin and a.fecha_fin != a.fecha %} – {{ a.fecha_fin|dia_corto }}{% endif %}{% if a.hora_inicio %} · {{ a.hora_inicio|time:"H:i" }}{% endif %}</span>
+          {% if a.lugar %}<span>📍 {{ a.lugar }}</span>{% endif %}
+          <span class="as-chip">{% if a.visibilidad == 'P' %}Pública{% elif a.visibilidad == 'O' %}Órganos elegidos{% else %}Interna{% endif %}</span>
+          {% if a.serie %}<span class="as-chip" title="Forma parte de una serie">🔁 Serie</span>{% endif %}
+          {% if a.cancelada %}<span class="as-chip peligro">Cancelada</span>{% endif %}</div></div>
+      <div class="as-acciones"><a class="as-ico" href="{% url 'calendario_editar' a.id %}" title="Editar">✏️</a></div>
+    </div>
+  {% empty %}<div class="as-card as-vacio">{% if ver == 'pasadas' %}No hay actividades pasadas.{% else %}No hay actividades próximas. Use «Nueva actividad» para publicar una.{% endif %}</div>{% endfor %}
+  </div>
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

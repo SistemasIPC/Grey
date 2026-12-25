@@ -1,0 +1,43 @@
+{% extends 'presbiterio/principal.html' %}
+{% load eventos_tags accesos_menu %}
+{% block content %}
+{% include 'presbiterio/calendario/_estilos.html' %}
+{% tiene_modulo 'calendario' as ve_calendario %}
+<div class="as" style="max-width:860px">
+  <div class="as-barra"><a href="{% if ve_calendario %}{% url 'calendario' %}{{ volver }}{% else %}{% url 'calendario_gestion' %}{% endif %}">&#x1F860; Volver al calendario</a></div>
+  <div class="as-cab"><div><h1 {% if a.cancelada %}style="text-decoration:line-through;color:var(--tenue)"{% endif %}>{{ a.titulo }}</h1>
+    <div class="sub"><i class="cal-color" style="--c:{{ color }}"></i>{{ a.calendario_nombre }} · {{ a.get_categoria_display }}{% if a.cancelada %} · <b style="color:var(--peligro)">Cancelada</b>{% endif %}</div></div>
+    <div class="as-acciones"><a class="as-btn claro" href="{% url 'calendario_actividad_ics' a.id %}" title="Para Google Calendar, Outlook o el calendario del celular">⬇ Agregar a mi calendario</a>
+      {% if gestiona %}<a class="as-btn primario" href="{% url 'calendario_editar' a.id %}">Editar</a>{% endif %}</div></div>
+
+  <div class="as-card">
+    <div class="as-campos">
+      <div class="as-campo"><span class="ayuda">Cuándo</span><b>{{ a.fecha|dia_largo }}{% if a.fecha_fin and a.fecha_fin != a.fecha %} al {{ a.fecha_fin|dia_largo }}{% endif %}</b>
+        <span>{% if a.hora_inicio %}{{ a.hora_inicio|time:"H:i" }}{% if a.hora_fin %} a {{ a.hora_fin|time:"H:i" }}{% endif %}{% else %}Todo el día{% endif %}</span></div>
+      {% if a.lugar %}<div class="as-campo"><span class="ayuda">Dónde</span><b>📍 {{ a.lugar }}</b></div>{% endif %}
+      {% if a.enlace %}<div class="as-campo ancho"><span class="ayuda">Enlace</span><a href="{{ a.enlace }}" target="_blank" rel="noopener noreferrer">{{ a.enlace }}</a></div>{% endif %}
+      {% if a.descripcion %}<div class="as-campo ancho"><span class="ayuda">Descripción</span><div style="white-space:pre-line">{{ a.descripcion }}</div></div>{% endif %}
+      <div class="as-campo ancho"><span class="ayuda">Quién la ve</span><span>{% if a.visibilidad == 'P' %}Pública: todos los miembros de la organización{% elif a.visibilidad == 'O' %}Solo los miembros de: {% for o in invitados %}{{ o.descripcion }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if a.organo and a.organo not in invitados %} y {{ a.organo.descripcion }}{% endif %}{% else %}Interna: {% if a.organo %}solo los miembros de {{ a.organo.descripcion }}{% else %}solo quienes gestionan el calendario general{% endif %}{% endif %}</span></div>
+    </div>
+    {% if serie_total > 1 %}<p class="as-meta" style="margin-top:12px">Se repite: {{ serie_total }} fechas, del {{ serie_desde|date:"d/m/Y" }} al {{ serie_hasta|date:"d/m/Y" }}.</p>{% endif %}
+    <p class="as-meta" style="margin-top:8px">Publicada por {{ a.creado_por.get_full_name|default:a.creado_por.username|default:"—" }} el {{ a.creado|date:"d/m/Y H:i" }}{% if a.actualizado|date:"YmdHi" != a.creado|date:"YmdHi" %} · actualizada el {{ a.actualizado|date:"d/m/Y H:i" }}{% endif %}.</p>
+  </div>
+
+  {% if gestiona %}
+  <div class="as-card" style="margin-top:12px">
+    <h3>Gestionar</h3>
+    <div class="as-acciones" style="justify-content:flex-start;flex-wrap:wrap">
+      {% if url_mensaje %}<a class="as-btn claro" href="{{ url_mensaje }}">✉️ Avisar por correo o WhatsApp</a>{% endif %}
+      <a class="as-btn claro" href="{% url 'calendario_crear' %}?fecha={{ a.fecha|date:'Y-m-d' }}&calendario={% if a.organo_id %}{{ a.organo_id }}{% else %}general{% endif %}">+ Otra actividad este día</a>
+    </div>
+    <form method="post" action="{% url 'calendario_eliminar' a.id %}" style="margin-top:14px" onsubmit="return confirm('¿Eliminar la actividad? No se puede deshacer.');">{% csrf_token %}
+      {% if siguientes %}<div class="cal-vis" style="margin-bottom:8px">
+        <label><input type="radio" name="alcance" value="una" checked> Solo esta fecha</label>
+        <label><input type="radio" name="alcance" value="siguientes"> Esta y las {{ siguientes }} siguiente{{ siguientes|pluralize }} de la serie</label></div>{% endif %}
+      <button class="as-btn peligro" type="submit">Eliminar actividad</button>
+      <span class="as-meta">Si solo cambió de fecha, edítela; si no se hará, puede marcarla como cancelada para que todos lo vean.</span>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endblock content %}

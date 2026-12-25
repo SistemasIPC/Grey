@@ -1,0 +1,34 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/notificaciones/_estilos.html' %}
+<div class="as" style="max-width:860px">
+  <div class="as-barra"><a href="{% url 'notificaciones' %}">&#x1F860; Notificaciones</a></div>
+  <div class="as-cab"><div><h1>{{ icono }} {{ n.titulo }}</h1>
+    <div class="sub">{{ n.get_tipo_display }}{% if remitente_nombre %} · De: {{ remitente_nombre }}{% endif %} · {{ n.creada|date:"d/m/Y H:i" }}{% if n.mensaje and n.mensaje.canal == 'A' %} · enviado por correo y WhatsApp{% endif %}</div></div>
+    <div class="as-acciones">{% if n.url %}<a class="as-btn primario" href="{{ n.url }}">{% if n.tipo == 'R' %}Ver detalle{% else %}Abrir{% endif %}</a>{% endif %}</div></div>
+
+  {% for h in hilo reversed %}<div class="nt-hilo"><small>{{ h.creada|date:"d/m/Y H:i" }} · {{ h.titulo }}</small><div class="nt-texto">{{ h.texto|truncatechars:400 }}</div></div>{% endfor %}
+
+  <div class="as-card"><div class="nt-texto">{{ n.texto|urlize|default:"(Sin texto)" }}</div></div>
+
+  {% if form %}
+  <form method="post" action="{% url 'notificacion_responder' n.id %}" class="as-card as-form" style="margin-top:12px">{% csrf_token %}
+    <h3>Responder a {{ remitente_nombre }}</h3>
+    <input type="hidden" name="para" value="{{ n.remitente_id }}">
+    <div class="as-campos">
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.titulo clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.texto clase="ancho" %}
+      {% include 'presbiterio/miembro/_campo.html' with campo=form.copia_correo clase="ancho" %}
+    </div>
+    <div class="as-pie"><button class="as-btn primario" type="submit">Enviar respuesta</button></div>
+  </form>
+  {% endif %}
+
+  <div class="as-acciones" style="justify-content:flex-start;margin-top:14px">
+    <form method="post" action="{% url 'notificacion_marcar' n.id %}">{% csrf_token %}<input type="hidden" name="leida" value="0">
+      <button class="as-btn claro" type="submit">Marcar como no leída</button></form>
+    <form method="post" action="{% url 'notificacion_eliminar' n.id %}" onsubmit="return confirm('¿Eliminar esta notificación?');">{% csrf_token %}
+      <button class="as-btn claro" type="submit">Eliminar</button></form>
+  </div>
+</div>
+{% endblock content %}

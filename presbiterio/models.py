@@ -846,6 +846,9 @@ class ConfiPresbiterio(models.Model):
     aviso_evento_texto = models.TextField(blank=True, default="")
     aviso_asamblea_asunto = models.CharField(max_length=200, blank=True, default="")
     aviso_asamblea_texto = models.TextField(blank=True, default="")
+    # Notificaciones: días antes en que se recuerda una actividad del calendario, un evento o una asamblea
+    dias_recordatorio = models.CharField("Días de anticipación para los recordatorios", max_length=40, blank=True,
+                                         default="3,1")
     # Logo de la organización junto a su nombre en la barra del menú (sin logo: solo el nombre)
     logo_presbiterio = models.ImageField(upload_to=ruta_logo_presbiterio, null=True, blank=True)
 
@@ -2208,3 +2211,133 @@ class RespuestaPregunta(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["respuesta", "pregunta"], name="respuesta_pregunta_unica")]
+
+
+# =========================================================
+#  CALENDARIO DE ACTIVIDADES (general y por órgano)
+# =========================================================
+class ActividadCalendario(models.Model):
+    """Actividad de un calendario: el general de la organización (organo vacío) o el de un órgano.
+
+    Visibilidad:
+      - Pública: la ven todos los usuarios de la organización con el módulo «Calendario».
+      - Órganos: la ven los miembros vigentes de los órganos elegidos (organos_invitados) y los del calendario dueño.
+      - Interna: solo el calendario dueño (los miembros vigentes del órgano; en el general, quienes lo gestionan).
+    Las actividades repetidas comparten «serie» (UUID): cada ocurrencia es una fila propia.
+    """
+    PUBLICA, ORGANOS, INTERNA = "P", "O", "I"
+    VISIBILIDADES = (
+        (PUBLICA, "Pública: todos los miembros"),
+        (ORGANOS, "Órganos que elija"),
+        (INTERNA, "Interna: solo este calendario"),
+    )
+    REUNION, CULTO, FORMACION, ACTIVIDAD, PLAZO, OTRA = "R", "C", "F", "A", "D", "O"
+    CATEGORIAS = (
+        (REUNION, "Reunión"),
+        (CULTO, "Culto o celebración"),
+        (FORMACION, "Formación o capacitación"),
+        (ACTIVIDAD, "Actividad o campaña"),
+        (PLAZO, "Fecha límite o plazo"),
+        (OTRA, "Otra"),
+    )
+
+    organizacion = models.ForeignKey(Presbiterio, on_delete=models.CASCADE, related_name="actividades_calendario")
+    organo = models.ForeignKey(Organo, on_delete=models.CASCADE, null=True, blank=True, related_name="actividades_calendario",
+                               verbose_name="Calendario")
+    titulo = models.CharField("Título", max_length=150)
+    descripcion = models.TextField("Descripción", blank=True, default="")
+    categoria = models.CharField("Categoría", max_length=1, choices=CATEGORIAS, default=REUNION)
+    lugar = models.CharField("Lugar", max_length=200, blank=True, default="")
+    enlace = models.URLField("Enlace (reunión virtual o más información)", blank=True, default="")
+    fecha = models.DateField("Fecha")
+    fecha_fin = models.DateField("Hasta (si dura varios días)", null=True, blank=True)
+    hora_inicio = models.TimeField("Hora de inicio", null=True, blank=True)
+    hora_fin = models.TimeField("Hora de fin", null=True, blank=True)
+    dias_recordatorio = models.CharField("Recordar (días antes)", max_length=40, blank=True, default="")
+    visibilidad = models.CharField("Quién la ve", max_length=1, choices=VISIBILIDADES, default=PUBLICA)
+    organos_invitados = models.ManyToManyField(Organo, blank=True, related_name="actividades_compartidas",
+                                               verbose_name="Órganos que la ven")
+    cancelada = models.BooleanField(default=False)
+    serie = models.UUIDField(null=True, blank=True, db_index=True, editable=False)
+    creado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["fecha", "hora_inicio", "id"]
+        indexes = [models.Index(fields=["organizacion", "fecha"], name="actividad_org_fecha")]
+        verbose_name = "Actividad del calendario"
+        verbose_name_plural = "Actividades del calendario"
+
+    def __str__(self):
+        return self.titulo
+
+    @property
+    def ultimo_dia(self):
+        return self.fecha_fin or self.fecha
+
+    @property
+    def todo_el_dia(self):
+        return self.hora_inicio is None
+
+    @property
+    def es_general(self):
+        return self.organo_id is None
+
+    @property
+    def calendario_nombre(self):
+        return "Calendario general" if self.organo_id is None else self.organo.descripcion
+
+    def clean(self):
+        errores = {}
+        if self.fecha_fin and self.fecha and self.fecha_fin < self.fecha:
+            errores["fecha_fin"] = "La fecha final no puede ser anterior a la fecha de inicio."
+        if self.hora_fin and not self.hora_inicio:
+            errores["hora_inicio"] = "Indique la hora de inicio."
+        if (self.hora_inicio and self.hora_fin and self.hora_fin <= self.hora_inicio
+                and (not self.fecha_fin or self.fecha_fin == self.fecha)):
+            errores["hora_fin"] = "La hora de fin debe ser posterior a la de inicio."
+        if errores:
+            raise ValidationError(errores)
+
+
+
+# =========================================================
+#  NOTIFICACIONES (bandeja de cada usuario)
+# =========================================================
+class Notificacion(models.Model):
+    """Aviso en la bandeja de un usuario.
+
+    Tipos: copia de un mensaje que le enviaron por correo o por WhatsApp (módulo Mensajes), mensaje interno de otro
+    usuario, recordatorio de una actividad del calendario, de un evento o de una asamblea, y avisos del sistema.
+    'clave' evita duplicados: un mensaje o un recordatorio (actividad + días) genera una sola notificación por usuario.
+    """
+    CORREO, WHATSAPP, INTERNO, RECORDATORIO, SISTEMA = "C", "W", "I", "R", "S"
+    TIPOS = ((CORREO, "Correo"), (WHATSAPP, "WhatsApp"), (INTERNO, "Mensaje interno"), (RECORDATORIO, "Recordatorio"),
+             (SISTEMA, "Sistema"))
+
+    organizacion = models.ForeignKey(Presbiterio, on_delete=models.CASCADE, related_name="notificaciones")
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notificaciones")
+    tipo = models.CharField(max_length=1, choices=TIPOS)
+    titulo = models.CharField(max_length=200)
+    texto = models.TextField(blank=True, default="")
+    url = models.CharField(max_length=300, blank=True, default="")
+    remitente = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="notificaciones_enviadas")
+    mensaje = models.ForeignKey(Mensaje, on_delete=models.SET_NULL, null=True, blank=True, related_name="notificaciones")
+    respuesta_a = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="respuestas")
+    fecha_aviso = models.DateField(null=True, blank=True)        # recordatorios: fecha de lo que se recuerda
+    clave = models.CharField(max_length=120, null=True, blank=True)
+    leida = models.BooleanField(default=False)
+    leida_en = models.DateTimeField(null=True, blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creada", "-id"]
+        indexes = [models.Index(fields=["usuario", "organizacion", "leida"], name="notificacion_bandeja")]
+        constraints = [models.UniqueConstraint(fields=["usuario", "clave"], condition=models.Q(clave__isnull=False),
+                                               name="notificacion_unica_por_clave")]
+        verbose_name = "Notificación"
+        verbose_name_plural = "Notificaciones"
+
+    def __str__(self):
+        return self.titulo

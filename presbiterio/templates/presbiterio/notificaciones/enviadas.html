@@ -1,0 +1,20 @@
+{% extends 'presbiterio/principal.html' %}
+{% block content %}
+{% include 'presbiterio/notificaciones/_estilos.html' %}
+<div class="as" style="max-width:960px">
+  <div class="as-barra"><a href="{% url 'notificaciones' %}">&#x1F860; Notificaciones</a></div>
+  <div class="as-cab"><div><h1>Mensajes internos enviados</h1><div class="sub">Quién recibió cada mensaje y quién ya lo leyó.</div></div>
+    <a class="as-btn primario" href="{% url 'notificacion_nueva' %}">✏️ Escribir</a></div>
+  {% for e in pagina %}
+  <div class="nt-item">
+    <div class="nt-ico" aria-hidden="true">👤</div>
+    <div class="nt-cuerpo"><a class="nt-titulo" href="?envio={{ e.clave }}">{{ e.titulo }}</a>
+      <div class="as-meta"><span>{{ e.fecha|date:"d/m/Y H:i" }}</span><span>{{ e.destinatarios }} destinatario{{ e.destinatarios|pluralize }}</span>
+        <span class="as-chip {% if e.leidos == e.destinatarios %}ok{% endif %}">Leído por {{ e.leidos }} de {{ e.destinatarios }}</span></div>
+      {% if clave == e.clave and detalle %}<div style="margin-top:8px">{% for d in detalle %}<div class="as-meta"><span>{% if d.leida %}✓{% else %}○{% endif %} {{ d.nombre }}</span>{% if d.leida_en %}<span>{{ d.leida_en|date:"d/m/Y H:i" }}</span>{% endif %}</div>{% endfor %}</div>{% endif %}
+    </div>
+  </div>
+  {% empty %}<div class="as-card as-vacio">Aún no ha enviado mensajes internos.</div>{% endfor %}
+  {% include 'presbiterio/_paginador.html' with pagina=pagina %}
+</div>
+{% endblock content %}

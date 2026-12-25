@@ -3,6 +3,8 @@ from . import views
 from . import views_eventos as ev
 from . import views_mensajes as msj
 from . import views_encuestas as enc
+from . import views_calendario as cal
+from . import views_notificaciones as notif
 from django.contrib.auth.views import LogoutView
 from .views import LoginPresbiterioView, PaginaRegistro, Menu_principal, CrearAsistente, EditarAsistente, EliminarAsistente
 from .views import ListaAsambleas, DetalleAsamblea, CrearAsamblea,EditarAsamblea,EliminarAsamblea
@@ -28,6 +30,24 @@ urlpatterns = [ path('registro/',PaginaRegistro.as_view(),name='registro_pres'),
                 path('asamblea/inscripcion/<uuid:token>/', views.inscripcion_asamblea_token, name='inscripcion_asamblea_token'),
                 # Eventos
                 path('eventos/inscripcion/<uuid:token>/', ev.evento_inscripcion_token, name='evento_inscripcion_token'),
+                # Calendario de actividades (general y por órgano)
+                path('calendario/', cal.calendario, name='calendario'),
+                path('calendario/mes.ics', cal.calendario_ics_mes, name='calendario_ics_mes'),
+                path('calendario/actividad/<int:pk>/', cal.calendario_actividad, name='calendario_actividad'),
+                path('calendario/actividad/<int:pk>/ics/', cal.calendario_actividad_ics, name='calendario_actividad_ics'),
+                path('calendario/gestionar/', cal.calendario_gestion, name='calendario_gestion'),
+                path('calendario/gestionar/nueva/', cal.calendario_crear, name='calendario_crear'),
+                path('calendario/gestionar/<int:pk>/editar/', cal.calendario_editar, name='calendario_editar'),
+                path('calendario/gestionar/<int:pk>/eliminar/', cal.calendario_eliminar, name='calendario_eliminar'),
+                # Notificaciones
+                path('notificaciones/', notif.notificaciones, name='notificaciones'),
+                path('notificaciones/leer-todas/', notif.notificaciones_leer_todas, name='notificaciones_leer_todas'),
+                path('notificaciones/escribir/', notif.notificacion_nueva, name='notificacion_nueva'),
+                path('notificaciones/enviadas/', notif.notificaciones_enviadas, name='notificaciones_enviadas'),
+                path('notificaciones/<int:pk>/', notif.notificacion_detalle, name='notificacion_detalle'),
+                path('notificaciones/<int:pk>/marcar/', notif.notificacion_marcar, name='notificacion_marcar'),
+                path('notificaciones/<int:pk>/eliminar/', notif.notificacion_eliminar, name='notificacion_eliminar'),
+                path('notificaciones/<int:pk>/responder/', notif.notificacion_responder, name='notificacion_responder'),
                 path('eventos/configuracion/', ev.eventos_config, name='eventos_config'),
                 path('eventos/configuracion/nuevo/', ev.evento_general_crear, name='evento_general_crear'),
                 path('eventos/configuracion/<int:pk>/', ev.evento_general_editar, name='evento_general_editar'),
